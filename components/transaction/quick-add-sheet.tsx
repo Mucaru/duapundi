@@ -7,57 +7,49 @@ import { Button } from "@/components/ui/button";
 import { Numpad } from "./numpad";
 import { createTransactionLocal } from "@/lib/db/transactions";
 import { cn } from "@/lib/utils";
-import { Plus } from "lucide-react";
+import { Plus, Wallet as WalletIcon } from "lucide-react";
 
 interface QuickAddSheetProps {
   categories: Category[];
-  wallets: Wallet[];
+  activeWallet: Wallet | null; // akun aktif — transaksi baru SELALU masuk ke sini, gak ada pilihan lagi
   householdId: string;
   userId: string;
 }
 
 export function QuickAddSheet({
   categories,
-  wallets,
+  activeWallet,
   householdId,
   userId,
 }: QuickAddSheetProps) {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<TransactionType>("expense");
   const [categoryId, setCategoryId] = useState<string | null>(null);
-  const [walletId, setWalletId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [showNote, setShowNote] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  // Wallet yang bisa dipilih: shared (owner_user_id null) atau privat
-  // milik user yang sedang login. Wallet privat pasangan gak muncul.
-  const visibleWallets = wallets.filter(
-    (w) => !w.is_archived && (w.owner_user_id === null || w.owner_user_id === userId)
-  );
-  const selectedWallet = visibleWallets.find((w) => w.id === walletId) ?? visibleWallets[0];
   const visibleCategories = categories
     .filter((c) => c.type === type)
     .sort((a, b) => (b.is_favorite ? 1 : 0) - (a.is_favorite ? 1 : 0) || a.sort_order - b.sort_order);
 
   function reset() {
     setCategoryId(null);
-    setWalletId(null);
     setAmount("");
     setNote("");
     setShowNote(false);
   }
 
   async function handleSave() {
-    if (!categoryId || !amount || !selectedWallet || saving) return;
+    if (!categoryId || !amount || !activeWallet || saving) return;
     setSaving(true);
 
     // Optimistic: tulis ke Dexie langsung, gak nunggu apapun. UI (transaction
     // list) baca lewat useLiveQuery jadi otomatis update begitu ini selesai.
     await createTransactionLocal({
       household_id: householdId,
-      wallet_id: selectedWallet.id,
+      wallet_id: activeWallet.id,
       category_id: categoryId,
       user_id: userId,
       amount: parseInt(amount, 10),
@@ -90,6 +82,13 @@ export function QuickAddSheet({
       </SheetTrigger>
       <SheetContent>
         <SheetTitle className="sr-only">Catat transaksi</SheetTitle>
+
+        {activeWallet && (
+          <div className="mb-4 flex items-center justify-center gap-1.5 text-xs font-medium text-ink-muted">
+            <WalletIcon className="h-3.5 w-3.5" />
+            Masuk ke {activeWallet.name}
+          </div>
+        )}
 
         {/* Toggle income/expense */}
         <div className="mb-4 flex rounded-2xl bg-surface-muted p-1">
@@ -146,26 +145,6 @@ export function QuickAddSheet({
           ))}
         </div>
 
-        {visibleWallets.length > 1 && (
-          <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-            {visibleWallets.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                onClick={() => setWalletId(w.id)}
-                className={cn(
-                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-                  selectedWallet?.id === w.id
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border bg-surface text-ink-muted"
-                )}
-              >
-                {w.name}
-              </button>
-            ))}
-          </div>
-        )}
-
         <Numpad value={amount} onChange={setAmount} />
 
         {showNote ? (
@@ -189,7 +168,7 @@ export function QuickAddSheet({
         <Button
           size="lg"
           className="mt-5 w-full"
-          disabled={!categoryId || !amount || saving}
+          disabled={!categoryId || !amount || saving || !activeWallet}
           onClick={handleSave}
         >
           {saving ? "Menyimpan..." : "Simpan"}

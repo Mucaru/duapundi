@@ -6,18 +6,19 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { Button } from "@/components/ui/button";
 import {
   TransactionFilters,
+  DATE_RANGE_LABELS,
   dateRangeToBounds,
   type DateRangeFilter,
 } from "./transaction-filters";
 import { listTransactions } from "@/lib/db/transactions";
-import { transactionsToCsv, downloadCsv } from "@/lib/export/csv";
+import { exportTransactionsToXlsx } from "@/lib/export/xlsx";
 import type { Category, Wallet } from "@/types";
 
 interface TransactionFilterSheetProps {
   householdId: string;
+  activeWallet: Wallet | null; // riwayat & export selalu scoped ke akun aktif
   categories: Category[];
-  wallets: Wallet[];
-  allWallets: Wallet[]; // termasuk yang diarsipkan — khusus lookup nama di CSV export
+  allWallets: Wallet[]; // lookup nama dompet (termasuk arsip) buat export
   members: { id: string; name: string }[];
   currentUserId: string | null;
   dateRange: DateRangeFilter;
@@ -26,25 +27,15 @@ interface TransactionFilterSheetProps {
   onCategoryChange: (value: string | null) => void;
   userFilter: string | null;
   onUserFilterChange: (value: string | null) => void;
-  walletId: string | null;
-  onWalletChange: (value: string | null) => void;
 }
-
-const DATE_RANGE_LABELS: Record<DateRangeFilter, string> = {
-  this_month: "Bulan ini",
-  last_month: "Bulan lalu",
-  all: "Semua",
-};
 
 export function TransactionFilterSheet(props: TransactionFilterSheetProps) {
   const [open, setOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
-  const extraActiveCount = [
-    props.categoryId !== null,
-    props.userFilter !== null,
-    props.walletId !== null,
-  ].filter(Boolean).length;
+  const extraActiveCount = [props.categoryId !== null, props.userFilter !== null].filter(
+    Boolean
+  ).length;
 
   const label =
     extraActiveCount === 0
@@ -55,32 +46,31 @@ export function TransactionFilterSheet(props: TransactionFilterSheetProps) {
     if (exporting) return;
     setExporting(true);
     try {
-      // Export "flexible" — ngikutin persis filter yang lagi aktif di
-      // layar (tanggal, kategori, orang, dompet), bukan selalu semua
-      // data. Query-nya 100% dari Dexie lokal (listTransactions), NOL
-      // hit ke Supabase — efisien dan gak ada resiko apapun ke database
-      // server, seberapa sering pun tombol ini dipencet.
+      // Export ngikutin filter aktif DAN akun (dompet) yang lagi aktif —
+      // query 100% dari Dexie lokal, nol hit ke Supabase.
       const bounds = dateRangeToBounds(props.dateRange);
       const transactions = await listTransactions(props.householdId, {
         from: bounds.from,
         to: bounds.to,
         categoryId: props.categoryId,
         userId: props.userFilter,
-        walletId: props.walletId,
+        walletId: props.activeWallet?.id ?? null,
       });
 
-      const csv = transactionsToCsv(transactions, {
-        categories: props.categories,
-        wallets: props.allWallets,
-        members: props.members,
-        currentUserId: props.currentUserId,
-      });
-
-      const rangeLabel = DATE_RANGE_LABELS[props.dateRange]
-        .toLowerCase()
-        .replace(/\s+/g, "-");
+      const rangeLabel = DATE_RANGE_LABELS[props.dateRange].toLowerCase().replace(/\s+/g, "-");
       const today = new Date().toISOString().slice(0, 10);
-      downloadCsv(`money-tracker-${rangeLabel}-${today}.csv`, csv);
+
+      await exportTransactionsToXlsx(
+        transactions,
+        {
+          categories: props.categories,
+          wallets: props.allWallets,
+          members: props.members,
+          currentUserId: props.currentUserId,
+          walletName: props.activeWallet?.name,
+        },
+        `money-tracker-${rangeLabel}-${today}.xlsx`
+      );
     } finally {
       setExporting(false);
     }
@@ -101,25 +91,20 @@ export function TransactionFilterSheet(props: TransactionFilterSheetProps) {
         <SheetTitle className="font-display text-xl font-semibold text-ink">
           Filter riwayat
         </SheetTitle>
-        <div className="mt-4">
+        <div className="mt-5">
           <TransactionFilters {...props} />
         </div>
         <div className="mt-6 flex gap-3">
-          <Button
-            variant="outline"
-            className="flex-1"
-            onClick={handleExport}
-            disabled={exporting}
-          >
+          <Button variant="outline" className="flex-1" onClick={handleExport} disabled={exporting}>
             <Download className="h-4 w-4" />
-            {exporting ? "Nyiapin..." : "Export CSV"}
+            {exporting ? "Nyiapin..." : "Export Excel"}
           </Button>
           <Button className="flex-1" onClick={() => setOpen(false)}>
             Terapkan
           </Button>
         </div>
         <p className="mt-2 text-center text-xs text-ink-muted">
-          Export ngikutin filter yang lagi aktif di atas
+          Export ngikutin filter & akun yang lagi aktif
         </p>
       </SheetContent>
     </Sheet>

@@ -1,13 +1,12 @@
 "use client";
 
-import type { Category, Wallet } from "@/types";
+import type { Category } from "@/types";
 import { cn } from "@/lib/utils";
 
 export type DateRangeFilter = "this_month" | "last_month" | "all";
 
 interface TransactionFiltersProps {
   categories: Category[];
-  wallets: Wallet[];
   members: { id: string; name: string }[];
   currentUserId: string | null;
   dateRange: DateRangeFilter;
@@ -16,8 +15,6 @@ interface TransactionFiltersProps {
   onCategoryChange: (value: string | null) => void;
   userFilter: string | null;
   onUserFilterChange: (value: string | null) => void;
-  walletId: string | null;
-  onWalletChange: (value: string | null) => void;
 }
 
 export const DATE_RANGE_LABELS: Record<DateRangeFilter, string> = {
@@ -26,9 +23,50 @@ export const DATE_RANGE_LABELS: Record<DateRangeFilter, string> = {
   all: "Semua",
 };
 
+function FilterSection({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div>
+      <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        {label}
+      </p>
+      <div className="flex gap-2 overflow-x-auto pb-1">{children}</div>
+    </div>
+  );
+}
+
+function Chip({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "tap-feedback shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium",
+        active
+          ? "border-primary bg-primary/10 text-primary"
+          : "border-border bg-surface text-ink-muted"
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
 export function TransactionFilters({
   categories,
-  wallets,
   members,
   currentUserId,
   dateRange,
@@ -37,122 +75,48 @@ export function TransactionFilters({
   onCategoryChange,
   userFilter,
   onUserFilterChange,
-  walletId,
-  onWalletChange,
 }: TransactionFiltersProps) {
   return (
-    <div className="space-y-3">
-      <div className="flex gap-2 overflow-x-auto pb-1">
+    <div className="space-y-5">
+      <FilterSection label="Periode">
         {(Object.keys(DATE_RANGE_LABELS) as DateRangeFilter[]).map((key) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => onDateRangeChange(key)}
-            className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors",
-              dateRange === key
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-border bg-surface text-ink-muted"
-            )}
-          >
+          <Chip key={key} active={dateRange === key} onClick={() => onDateRangeChange(key)}>
             {DATE_RANGE_LABELS[key]}
-          </button>
+          </Chip>
         ))}
-      </div>
+      </FilterSection>
 
       {members.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => onUserFilterChange(null)}
-            className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-              userFilter === null
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border bg-surface text-ink-muted"
-            )}
-          >
+        <FilterSection label="Dicatat oleh">
+          <Chip active={userFilter === null} onClick={() => onUserFilterChange(null)}>
             Semua orang
-          </button>
+          </Chip>
           {members.map((m) => (
-            <button
+            <Chip
               key={m.id}
-              type="button"
+              active={userFilter === m.id}
               onClick={() => onUserFilterChange(m.id)}
-              className={cn(
-                "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-                userFilter === m.id
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border bg-surface text-ink-muted"
-              )}
             >
               {m.id === currentUserId ? "Kamu" : m.name}
-            </button>
+            </Chip>
           ))}
-        </div>
+        </FilterSection>
       )}
 
-      {wallets.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto pb-1">
-          <button
-            type="button"
-            onClick={() => onWalletChange(null)}
-            className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-              walletId === null
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border bg-surface text-ink-muted"
-            )}
-          >
-            Semua dompet
-          </button>
-          {wallets.map((w) => (
-            <button
-              key={w.id}
-              type="button"
-              onClick={() => onWalletChange(w.id)}
-              className={cn(
-                "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-                walletId === w.id
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border bg-surface text-ink-muted"
-              )}
-            >
-              {w.name}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        <button
-          type="button"
-          onClick={() => onCategoryChange(null)}
-          className={cn(
-            "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-            categoryId === null
-              ? "border-primary bg-primary/10 text-primary"
-              : "border-border bg-surface text-ink-muted"
-          )}
-        >
+      <FilterSection label="Kategori">
+        <Chip active={categoryId === null} onClick={() => onCategoryChange(null)}>
           Semua kategori
-        </button>
+        </Chip>
         {categories.map((cat) => (
-          <button
+          <Chip
             key={cat.id}
-            type="button"
+            active={categoryId === cat.id}
             onClick={() => onCategoryChange(cat.id)}
-            className={cn(
-              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors",
-              categoryId === cat.id
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border bg-surface text-ink-muted"
-            )}
           >
             {cat.name}
-          </button>
+          </Chip>
         ))}
-      </div>
+      </FilterSection>
     </div>
   );
 }
@@ -166,7 +130,6 @@ export function dateRangeToBounds(range: DateRangeFilter): { from: string | null
     return { from, to: null };
   }
 
-  // last_month
   const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const from = `${lastMonthDate.getFullYear()}-${String(lastMonthDate.getMonth() + 1).padStart(2, "0")}-01`;
   const lastDayOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0).getDate();

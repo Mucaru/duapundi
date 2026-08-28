@@ -30,6 +30,7 @@
     "recharts": "^3.9.2",
     "serwist": "^9.5.11",
     "tailwind-merge": "^3.6.0",
+    "xlsx": "^0.18.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {

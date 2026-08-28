@@ -20,7 +20,7 @@ interface QueuedItem {
 
 interface BulkAddSheetProps {
   categories: Category[];
-  wallets: Wallet[];
+  activeWallet: Wallet | null;
   householdId: string;
   userId: string;
 }
@@ -32,7 +32,7 @@ interface BulkAddSheetProps {
  * sebelum semuanya disimpan bareng di akhir. Lebih familiar karena
  * gerakannya identik sama flow yang udah biasa dipakai user.
  */
-export function BulkAddSheet({ categories, wallets, householdId, userId }: BulkAddSheetProps) {
+export function BulkAddSheet({ categories, activeWallet, householdId, userId }: BulkAddSheetProps) {
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<TransactionType>("expense");
   const [categoryId, setCategoryId] = useState<string | null>(null);
@@ -40,7 +40,7 @@ export function BulkAddSheet({ categories, wallets, householdId, userId }: BulkA
   const [queue, setQueue] = useState<QueuedItem[]>([]);
   const [saving, setSaving] = useState(false);
 
-  const defaultWallet = wallets.find((w) => !w.is_archived);
+  const defaultWallet = activeWallet;
   const visibleCategories = categories
     .filter((c) => c.type === type)
     .sort((a, b) => (b.is_favorite ? 1 : 0) - (a.is_favorite ? 1 : 0) || a.sort_order - b.sort_order);
