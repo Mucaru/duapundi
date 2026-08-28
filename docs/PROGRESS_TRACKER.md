@@ -235,3 +235,21 @@ Sebelum coding sama sekali, disepakati dulu:
 8. **`PostgrestError` dari Supabase BUKAN instance dari `Error` JS** — jangan cek `err instanceof Error` doang buat extract pesan, atau bakal jatuh ke "unknown_error" generik dan kehilangan detail yang sebenernya paling penting.
 9. **Unique constraint yang bukan di kolom `id`** (misal budget: `household_id+category_id+month`) butuh handling 23505 yang beda — lookup by `id` gak bakal nemu row yang conflict, karena row conflict itu punya `id` yang beda. Perlu fallback lookup by composite key.
 10. **Reconcile berbasis checkpoint (`updated_at > lastSync`) punya blind spot**: row yang timestamp-nya lebih lama dari checkpoint yang udah kadung maju gak akan PERNAH ketarik lagi. Butuh mekanisme "full check" terpisah yang gak peduli checkpoint (integrity check) buat jaga-jaga.
+
+## 🔄 Wallet-as-Account + Export Excel + Filter Rapi
+
+### Wallet → Konsep "Akun Aktif"
+Masalah dilaporkan: sering salah masukin transaksi ke dompet yang salah karena tiap input harus pilih dompet manual.
+
+- **Konsep baru:** wallet berperilaku kayak akun bank — ada 1 "akun aktif" (localStorage, per household, gak disync karena tiap user bisa beda akun aktifnya)
+- `WalletSwitcher` — chip di header, tap buat ganti akun aktif
+- `QuickAddSheet` & `BulkAddSheet`: wallet picker **dihapus total**, transaksi baru otomatis masuk ke akun aktif
+- Riwayat, balance card, export — semua otomatis scoped ke akun aktif, gak ada lagi campur data lintas dompet tanpa sengaja
+
+### Export CSV → Excel (.xlsx)
+- Ganti dari CSV mentah ke `.xlsx` asli pakai **SheetJS** (`xlsx` package) — header bold, lebar kolom pas, format Rupiah beneran di kolom nominal, rekap total di baris akhir
+- **Lazy-loaded** via dynamic `import()` — chunk `xlsx` (411KB) terpisah dari main bundle (142KB), cuma ke-download pas tombol export beneran ditekan. Dikonfirmasi lewat inspeksi `.next/static/chunks`.
+
+### Filter Dirapiin
+- Row wallet filter dihapus (udah jadi konsep akun aktif, redundan)
+- Restrukturisasi pakai section label ("Periode", "Dicatat oleh", "Kategori") + komponen `Chip` reusable
