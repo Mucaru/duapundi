@@ -24,7 +24,6 @@ const jakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Money Tracker",
   description: "Catat keuangan kalian berdua, kapan aja, walau offline.",
-  manifest: "/manifest.json",
   icons: {
     icon: [
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
@@ -63,6 +62,8 @@ export default function RootLayout({
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+        {/* use-credentials: biar cookie tema ikut kekirim ke /manifest.json */}
+        <link rel="manifest" href="/manifest.json" crossOrigin="use-credentials" />
       </head>
       <body className="min-h-full flex flex-col bg-background text-foreground">
         {children}

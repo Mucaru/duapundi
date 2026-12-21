@@ -23,6 +23,12 @@ export const THEMES: ThemeDefinition[] = [
 ];
 
 export const THEME_STORAGE_KEY = "money_tracker_theme";
+/** Cookie kembaran localStorage — dibaca server buat manifest PWA dinamis. */
+export const THEME_COOKIE = "mt_theme";
+
+function writeThemeCookie(theme: ThemeId) {
+  document.cookie = `${THEME_COOKIE}=${theme}; path=/; max-age=31536000; samesite=lax`;
+}
 const THEME_EVENT = "mt-theme-change";
 
 function isThemeId(v: unknown): v is ThemeId {
@@ -66,6 +72,7 @@ export function setStoredTheme(theme: ThemeId): void {
   } catch {
     /* private mode — tetap apply, cuma gak persist */
   }
+  writeThemeCookie(theme);
   window.dispatchEvent(new Event(THEME_EVENT));
 }
 
@@ -89,4 +96,4 @@ export function subscribeTheme(cb: () => void): () => void {
  *  login & layar PIN yang dulu gak pernah kena tema sama sekali). */
 export const THEME_BOOT_SCRIPT = `(function(){try{var m=${JSON.stringify(
   Object.fromEntries(THEMES.map((t) => [t.id, [t.statusBarColor, t.dark ? 1 : 0]]))
-)};var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});if(!t||!Object.prototype.hasOwnProperty.call(m,t))t="default";var r=document.documentElement;if(t!=="default")r.setAttribute("data-theme",t);r.style.colorScheme=m[t][1]?"dark":"light";var e=document.querySelector('meta[name="theme-color"]');if(e)e.setAttribute("content",m[t][0]);}catch(_){}})();`;
+)};var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});if(!t||!Object.prototype.hasOwnProperty.call(m,t))t="default";var r=document.documentElement;if(t!=="default")r.setAttribute("data-theme",t);r.style.colorScheme=m[t][1]?"dark":"light";var e=document.querySelector('meta[name="theme-color"]');if(e)e.setAttribute("content",m[t][0]);document.cookie=${JSON.stringify(THEME_COOKIE)}+"="+t+"; path=/; max-age=31536000; samesite=lax";}catch(_){}})();`;

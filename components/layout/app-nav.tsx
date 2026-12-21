@@ -31,7 +31,11 @@ export function BottomNav({ tab, onTabChange, onAdd }: NavProps) {
   return (
     <nav
       aria-label="Navigasi utama"
-      className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden"
+      // Offset pakai bottom (bukan padding) sesuai panduan edge-to-edge
+      // Chrome Android: area di belakang garis gesture HP nampilin
+      // background halaman (ikut tema), nav gak "loncat" pas chin gerak.
+      style={{ bottom: "max(0.75rem, env(safe-area-inset-bottom, 0px))" }}
+      className="fixed inset-x-0 z-40 px-3 lg:hidden"
     >
       <div className="nav-shell shadow-lift relative mx-auto flex h-[4.25rem] max-w-md items-center rounded-[1.6rem] border border-border px-2">
         {left.map((t) => (
