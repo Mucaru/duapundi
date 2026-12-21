@@ -35,7 +35,7 @@ function FilterSection({
       <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
         {label}
       </p>
-      <div className="flex gap-2 overflow-x-auto pb-1">{children}</div>
+      <div className="flex flex-wrap gap-2">{children}</div>
     </div>
   );
 }
@@ -54,9 +54,9 @@ function Chip({
       type="button"
       onClick={onClick}
       className={cn(
-        "tap-feedback shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium",
+        "tap-feedback shrink-0 rounded-full border px-3.5 py-2 text-xs font-semibold",
         active
-          ? "border-primary bg-primary/10 text-primary"
+          ? "border-ink bg-ink text-background"
           : "border-border bg-surface text-ink-muted"
       )}
     >

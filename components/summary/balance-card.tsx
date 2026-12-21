@@ -2,157 +2,194 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { ChevronDown } from "lucide-react";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, Flame } from "lucide-react";
 import { db } from "@/lib/db/schema";
-import { listTransactions } from "@/lib/db/transactions";
-import { formatIDR, cn } from "@/lib/utils";
-import { useTheme } from "@/hooks/use-theme";
-import { ThemeMascot } from "@/components/theme/theme-mascot";
+import { formatIDR, cn, localISODate, shiftDays } from "@/lib/utils";
+import { Mascot, type MascotMood } from "@/components/mascot/mascot";
+import { useBudgetStatus } from "@/hooks/use-budget-alerts";
+import { DATE_RANGE_LABELS, type DateRangeFilter } from "@/components/transaction/transaction-filters";
+import type { Transaction } from "@/types";
 
 interface BalanceCardProps {
   householdId: string;
-  greetingName: string;
   members: { id: string; name: string }[];
   currentUserId: string | null;
-  // Filter aktif — sama persis yang dipakai TransactionList, biar
-  // angka di kartu ini selalu match sama riwayat yang lagi ditampilkan.
-  dateFrom?: string | null;
-  dateTo?: string | null;
-  categoryId?: string | null;
-  userFilter?: string | null;
-  walletId?: string | null;
-  rangeLabel: string;
-}
-
-function startOfMonth(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-01`;
+  dateRange: DateRangeFilter;
+  onDateRangeChange: (r: DateRangeFilter) => void;
+  /** Transaksi periode aktif — di-query SEKALI di parent, dibagi ke
+   *  beberapa kartu (hemat live query). */
+  tx: Transaction[] | undefined;
 }
 
 export function BalanceCard({
   householdId,
-  greetingName,
   members,
   currentUserId,
-  dateFrom,
-  dateTo,
-  categoryId,
-  userFilter,
-  walletId,
-  rangeLabel,
+  dateRange,
+  onDateRangeChange,
+  tx: filteredTx,
 }: BalanceCardProps) {
   const [showBreakdown, setShowBreakdown] = useState(false);
-  const { theme } = useTheme();
+  const budgets = useBudgetStatus(householdId);
 
-  // Angka utama (saldo/pemasukan/pengeluaran) ngikutin filter yang lagi
-  // aktif — query-nya lewat listTransactions, index household_id di
-  // Dexie (bukan full scan), 100% lokal, gak nyentuh Supabase.
-  const filteredTx = useLiveQuery(
-    () =>
-      listTransactions(householdId, {
-        from: dateFrom,
-        to: dateTo,
-        categoryId,
-        userId: userFilter,
-        walletId,
-      }),
-    [householdId, dateFrom, dateTo, categoryId, userFilter, walletId]
-  );
-
-  const income = (filteredTx ?? [])
-    .filter((t) => t.type === "income")
-    .reduce((sum, t) => sum + t.amount, 0);
-  const expense = (filteredTx ?? [])
-    .filter((t) => t.type === "expense")
-    .reduce((sum, t) => sum + t.amount, 0);
+  const income = (filteredTx ?? []).filter((t) => t.type === "income").reduce((s, t) => s + t.amount, 0);
+  const expense = (filteredTx ?? []).filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
   const balance = income - expense;
+  const usedPct = income > 0 ? Math.min(100, Math.round((expense / income) * 100)) : expense > 0 ? 100 : 0;
 
-  const expenseByUser = members.map((m) => ({
-    ...m,
-    total: (filteredTx ?? [])
-      .filter((t) => t.type === "expense" && t.user_id === m.id)
-      .reduce((sum, t) => sum + t.amount, 0),
-  }));
+  const expenseByUser = members
+    .map((m) => ({
+      ...m,
+      total: (filteredTx ?? []).filter((t) => t.type === "expense" && t.user_id === m.id).reduce((s, t) => s + t.amount, 0),
+    }))
+    .sort((a, b) => b.total - a.total);
 
-  // Streak SENGAJA gak ikut filter — ini "rekor pencatatan harian"
-  // absolut, gak masuk akal kalau difilter kategori/orang tertentu.
-  // Query terpisah, ringan (cuma 30 hari terakhir via index household_id).
-  const recentTx = useLiveQuery(
-    () =>
-      db.transactions
+  // Streak SENGAJA gak ikut filter — rekor pencatatan harian absolut.
+  const since = shiftDays(localISODate(), -60);
+  const recentDates = useLiveQuery(
+    async () => {
+      const rows = await db.transactions
         .where("household_id")
         .equals(householdId)
-        .filter((t) => t.deleted_at === null && t.date >= startOfMonth())
-        .toArray(),
-    [householdId]
+        .filter((t) => t.deleted_at === null && t.date >= since)
+        .toArray();
+      return new Set(rows.map((t) => t.date));
+    },
+    [householdId, since]
   );
   const streakDays = (() => {
-    if (!recentTx) return 0;
-    const dates = new Set(recentTx.map((t) => t.date));
-    let streak = 0;
-    const cursor = new Date();
-    while (dates.has(cursor.toISOString().slice(0, 10))) {
-      streak += 1;
-      cursor.setDate(cursor.getDate() - 1);
+    if (!recentDates) return 0;
+    let cursor = localISODate();
+    // Belum nyatet hari ini gak mutusin streak — hitung dari kemarin.
+    if (!recentDates.has(cursor)) cursor = shiftDays(cursor, -1);
+    let n = 0;
+    while (recentDates.has(cursor)) {
+      n += 1;
+      cursor = shiftDays(cursor, -1);
     }
-    return streak;
+    return n;
   })();
 
+  const hour = new Date().getHours();
+  const overBudget = (budgets ?? []).some((b) => b.pct >= 1);
+  const mood: MascotMood =
+    overBudget || (expense > income && income > 0)
+      ? "worried"
+      : hour >= 22 || hour < 5
+        ? "sleepy"
+        : balance > 0
+          ? "happy"
+          : "calm";
+
+  const lines: string[] = [];
+  if (streakDays >= 2) lines.push(`${streakDays} hari beruntun nyatet. Keren!`);
+  if (overBudget) lines.push("Ada budget yang jebol, cek yuk.");
+  if (income > 0 && usedPct < 50) lines.push(`Baru kepakai ${usedPct}% dari pemasukan. Hemat!`);
+
   return (
-    <div className="theme-card-shell relative mx-6 mt-6 overflow-hidden rounded-3xl px-6 py-7 text-primary-foreground">
-      <ThemeMascot theme={theme} className="absolute -right-2 -top-2 h-24 w-24 opacity-90" />
-      <p className="text-sm text-primary-foreground/80">Halo, {greetingName} 👋</p>
+    <section className="theme-card-shell shadow-lift relative rounded-[2rem] px-5 pb-5 pt-5 sm:px-7 sm:pt-6">
+      <Mascot
+        mood={mood}
+        lines={lines}
+        listen
+        bubble="left"
+        className="absolute -top-9 right-2 z-10 h-[5.75rem] w-[5.75rem] sm:-top-11 sm:right-4 sm:h-28 sm:w-28"
+      />
+
+      <div className="flex gap-0.5 pr-[5.5rem] sm:gap-1 sm:pr-28" role="tablist" aria-label="Periode">
+        {(Object.keys(DATE_RANGE_LABELS) as DateRangeFilter[]).map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={dateRange === key}
+            onClick={() => onDateRangeChange(key)}
+            className={cn(
+              "tap-feedback whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors sm:px-3",
+              dateRange === key ? "bg-hero-ink text-hero" : "text-hero-ink/70 hover:bg-hero-ink/10"
+            )}
+          >
+            {DATE_RANGE_LABELS[key]}
+          </button>
+        ))}
+      </div>
+
+      <p className="mt-5 text-xs font-semibold uppercase tracking-[0.14em] text-hero-ink/65">Sisa saldo</p>
       <p
         key={balance}
-        className="animate-number mt-1 font-display text-4xl font-semibold tabular-nums"
+        className="animate-number mt-1 font-display text-[2.6rem] font-semibold leading-none tracking-tight tabular-nums sm:text-[3.25rem]"
       >
-        {formatIDR(balance)}
+        {balance < 0 && "−"}
+        {formatIDR(Math.abs(balance))}
       </p>
-      <p className="mt-1 text-xs text-primary-foreground/70">Saldo · {rangeLabel}</p>
 
-      <div className="mt-5 flex gap-4">
-        <div className="flex-1 rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-sm">
-          <p className="text-xs text-primary-foreground/70">Pemasukan</p>
-          <p className="mt-0.5 font-semibold tabular-nums">{formatIDR(income)}</p>
+      {/* Rasio pengeluaran vs pemasukan */}
+      <div className="mt-5">
+        <div className="flex justify-between text-[11px] font-semibold text-hero-ink/70">
+          <span>{income > 0 ? `${usedPct}% pemasukan udah kepakai` : expense > 0 ? "Belum ada pemasukan" : "Belum ada transaksi"}</span>
         </div>
-        <div className="flex-1 rounded-2xl bg-white/10 px-4 py-3 backdrop-blur-sm">
-          <p className="text-xs text-primary-foreground/70">Pengeluaran</p>
-          <p className="mt-0.5 font-semibold tabular-nums">{formatIDR(expense)}</p>
+        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-hero-ink/15">
+          <div
+            className={cn("bar-grow h-full rounded-full", usedPct >= 90 ? "bg-accent-warm" : "bg-hero-ink")}
+            style={{ width: `${usedPct}%` }}
+          />
         </div>
       </div>
 
-      {streakDays > 1 && (
-        <p className="mt-4 text-xs text-primary-foreground/80">
-          🌱 Kalian udah nyatet {streakDays} hari berturut-turut
-        </p>
-      )}
+      <div className="mt-4 grid grid-cols-2 gap-2.5">
+        <Stat icon={<ArrowDownLeft className="h-3.5 w-3.5" />} label="Masuk" value={income} />
+        <Stat icon={<ArrowUpRight className="h-3.5 w-3.5" />} label="Keluar" value={expense} />
+      </div>
 
-      {members.length > 1 && expense > 0 && (
-        <div className="mt-4 border-t border-white/10 pt-3">
-          <button
-            type="button"
-            onClick={() => setShowBreakdown((v) => !v)}
-            className="flex w-full items-center justify-between text-xs text-primary-foreground/70"
-          >
-            Pengeluaran per orang · {rangeLabel}
-            <ChevronDown
-              className={cn("h-3.5 w-3.5 transition-transform", showBreakdown && "rotate-180")}
-            />
-          </button>
-          {showBreakdown && (
-            <div className="mt-2 space-y-1.5">
-              {expenseByUser.map((m) => (
-                <div key={m.id} className="flex items-center justify-between text-xs">
-                  <span className="text-primary-foreground/90">
-                    {m.id === currentUserId ? "Kamu" : m.name}
-                  </span>
-                  <span className="font-semibold tabular-nums">{formatIDR(m.total)}</span>
-                </div>
-              ))}
-            </div>
+      {(streakDays >= 2 || (members.length > 1 && expense > 0)) && (
+        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hero-ink/10 pt-3">
+          {streakDays >= 2 && (
+            <span className="flex items-center gap-1 rounded-full bg-hero-ink/10 px-2.5 py-1 text-[11px] font-bold">
+              <Flame className="h-3.5 w-3.5 text-accent-warm" />
+              {streakDays} hari beruntun
+            </span>
+          )}
+          {members.length > 1 && expense > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowBreakdown((v) => !v)}
+              aria-expanded={showBreakdown}
+              className="ml-auto flex items-center gap-1 text-[11px] font-bold text-hero-ink/75 hover:text-hero-ink"
+            >
+              Per orang
+              <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showBreakdown && "rotate-180")} />
+            </button>
           )}
         </div>
       )}
+
+      {showBreakdown && (
+        <div className="animate-enter mt-3 space-y-2">
+          {expenseByUser.map((m) => (
+            <div key={m.id}>
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-hero-ink/90">{m.id === currentUserId ? "Kamu" : m.name}</span>
+                <span className="font-bold tabular-nums">{formatIDR(m.total)}</span>
+              </div>
+              <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-hero-ink/12">
+                <div className="bar-grow h-full rounded-full bg-hero-ink/80" style={{ width: `${expense ? (m.total / expense) * 100 : 0}%` }} />
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: number }) {
+  return (
+    <div className="rounded-2xl bg-hero-ink/10 px-3.5 py-3">
+      <p className="flex items-center gap-1 text-[11px] font-semibold text-hero-ink/70">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-hero-ink/15">{icon}</span>
+        {label}
+      </p>
+      <p className="mt-1 truncate text-[15px] font-bold tabular-nums sm:text-base">{formatIDR(value)}</p>
     </div>
   );
 }

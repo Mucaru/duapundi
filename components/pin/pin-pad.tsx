@@ -53,9 +53,9 @@ export function PinPad({ length = 6, onComplete, error }: PinPadProps) {
             disabled={!key}
             onClick={() => press(key)}
             className={cn(
-              "flex h-[72px] w-[72px] items-center justify-center rounded-full text-2xl font-semibold text-ink shadow-sm transition-all",
+              "tap-feedback flex h-[72px] w-[72px] items-center justify-center rounded-full text-2xl font-bold text-ink transition-all",
               key
-                ? "bg-surface border border-border active:scale-95 active:bg-surface-muted"
+                ? "bg-surface-muted active:bg-border"
                 : "invisible"
             )}
           >

@@ -22,7 +22,7 @@ export function WalletSwitcher({ active, wallets, onSwitch }: WalletSwitcherProp
       <SheetTrigger asChild>
         <button
           type="button"
-          className="tap-feedback flex items-center gap-1.5 rounded-full bg-surface-muted px-3 py-1.5 text-xs font-semibold text-ink"
+          className="tap-feedback flex h-9 max-w-[11rem] items-center gap-1.5 rounded-full bg-surface-muted px-3 text-xs font-bold text-ink"
         >
           <WalletIcon className="h-3.5 w-3.5 text-primary" />
           {active.name}

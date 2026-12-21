@@ -1,19 +1,21 @@
 "use client";
 
 import { Delete } from "lucide-react";
-import { formatIDR } from "@/lib/utils";
+import { formatIDR, cn } from "@/lib/utils";
 
 interface NumpadProps {
   value: string; // digit string mentah, misal "15000"
   onChange: (value: string) => void;
+  tone?: "income" | "expense" | "neutral";
 }
 
 const KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "000", "0", "del"];
 
-export function Numpad({ value, onChange }: NumpadProps) {
+export function Numpad({ value, onChange, tone = "neutral" }: NumpadProps) {
   const amount = value ? parseInt(value, 10) : 0;
 
   function press(key: string) {
+    navigator.vibrate?.(5);
     if (key === "del") {
       onChange(value.slice(0, -1));
       return;
@@ -25,7 +27,13 @@ export function Numpad({ value, onChange }: NumpadProps) {
 
   return (
     <div>
-      <p className="mb-4 text-center font-display text-4xl font-semibold tabular-nums text-ink">
+      <p
+        key={value}
+        className={cn(
+          "animate-number mb-4 truncate text-center font-display text-[2.6rem] font-semibold leading-none tabular-nums",
+          amount === 0 ? "text-ink-muted/60" : tone === "income" ? "text-income" : tone === "expense" ? "text-expense" : "text-ink"
+        )}
+      >
         {formatIDR(amount)}
       </p>
       <div className="grid grid-cols-3 gap-2">
@@ -34,8 +42,17 @@ export function Numpad({ value, onChange }: NumpadProps) {
             key={key}
             type="button"
             onClick={() => press(key)}
-            className="flex h-16 items-center justify-center rounded-2xl bg-surface-muted text-xl font-semibold text-ink transition-colors active:bg-border"
-            aria-label={key === "del" ? "Hapus digit terakhir" : `Angka ${key}`}
+            onContextMenu={(e) => {
+              if (key === "del") {
+                e.preventDefault();
+                onChange("");
+              }
+            }}
+            className={cn(
+              "tap-feedback flex h-14 items-center justify-center rounded-2xl text-xl font-bold text-ink transition-colors active:bg-border sm:h-[3.75rem]",
+              key === "del" ? "bg-transparent text-ink-muted" : "bg-surface-muted"
+            )}
+            aria-label={key === "del" ? "Hapus digit terakhir (tahan untuk hapus semua)" : `Angka ${key}`}
           >
             {key === "del" ? <Delete className="h-5 w-5" /> : key}
           </button>

@@ -199,6 +199,27 @@ Sebelum coding sama sekali, disepakati dulu:
 - `tap-feedback` class: semua tombol (`Button` component + beberapa custom button kunci) sekarang ada scale-down halus pas ditekan, bukan cuma perubahan warna doang
 - Semua animasi otomatis nonaktif kalau user punya `prefers-reduced-motion` aktif di device
 
+### 🎨 Rombak Total UI/UX (v2) — nav bawah, maskot Koin, responsif
+- **Navigasi baru**: 4 tab (Beranda · Riwayat · Statistik · Akun) + tombol "+" menonjol di tengah nav bawah (HP & tablet). Desktop (≥1024px) pindah jadi sidebar kiri + layout 2 kolom. Sheet jadi dialog tengah di tablet/desktop.
+- **Maskot "Koin"** (`components/mascot/mascot.tsx`): koin bulet gaya stiker, SVG murni + CSS var (ikut tema). Idle: napas, kedip, mata ngikutin kursor/jari (rAF, tanpa re-render). Tap: reaksi acak (loncat/muter/gepeng/dadah) + gelembung omongan + partikel; 6x tap cepat = pusing. Mood otomatis (senang/santai/cemas/ngantuk/pesta) dari saldo, budget, & jam. `cheerMascot()` → pesta tiap transaksi kesimpen. Aksesoris per tema (kecambah, topi tidur, kubus es, pita, topi santa, kacamata).
+- **Beranda**: kartu saldo + pilihan periode, rasio pengeluaran/pemasukan, streak, insight (hari ini, rata-rata/hari, terbesar), "Paling boros", transaksi terakhir.
+- **Riwayat**: pencarian (catatan/kategori/nominal), chip periode, chip filter aktif yang bisa dihapus, total per hari, skeleton loading.
+- **Statistik**: total + perbandingan periode yang adil (s/d tanggal yang sama bulan lalu), grafik harian (tap/hover), ranking per kategori, per orang, progres budget.
+- **Akun**: pengaturan jadi halaman (bukan menu sheet), pemilih tema pakai preview ASLI tiap tema.
+- **Form transaksi**: grid kategori (bukan scroll samping), pilih tanggal (Hari ini / Kemarin / lainnya), numpad berwarna sesuai tipe.
+
+**Bug tema yang di-fix:**
+- 🐛 Font Fraunces/Jakarta ke-hapus dari layout → semua judul jatuh ke font sistem. Dipasang lagi via `next/font`.
+- 🐛 Tiap komponen punya state tema sendiri → maskot di kartu gak ikut ganti pas tema dipilih. Sekarang 1 store (`useSyncExternalStore`), sinkron juga antar-tab.
+- 🐛 Flash tema Klasik sebelum tema pilihan ke-apply, dan halaman login/PIN gak pernah kena tema. Fixed pakai boot script blocking di `<head>`.
+- 🐛 Overlay sheet/dialog pakai `bg-ink/40` → di tema gelap jadi putih. Sekarang token `--overlay`.
+- 🐛 Sheet di tema Glass tembus pandang tanpa blur (teks numpuk). Sekarang kaca beneran.
+- ✨ Tema baru **Malam** (dark mode), status bar ikut warna background.
+
+**Bug lain:** tanggal transaksi pakai `toISOString()` (UTC) → di WIB nyatet jam 00:00–07:00 kecatat kemarin. Diganti `localISODate()`.
+
+**Performa:** cuma tab aktif yang dirender; query periode di beranda 1x dibagi ke semua kartu; lookup kategori pakai Map; blur Glass gak dipasang per baris; maskot preview diem (`is-still`); xlsx tetap lazy-load. Diukur di dev: 60fps, 0 long task.
+
 ---
 
 ## 🌐 Deploy

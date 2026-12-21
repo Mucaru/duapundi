@@ -12,8 +12,8 @@ const buttonVariants = cva(
         outline:
           "border border-border bg-surface text-ink hover:bg-surface-muted",
         ghost: "text-ink hover:bg-surface-muted",
-        destructive: "bg-danger text-white hover:bg-danger/90",
-        warm: "bg-accent-warm text-white hover:bg-accent-warm/90",
+        destructive: "bg-danger text-primary-foreground hover:bg-danger/90",
+        warm: "bg-accent-warm text-primary-foreground hover:bg-accent-warm/90",
       },
       size: {
         default: "h-11 px-5",
@@ -21,7 +21,7 @@ const buttonVariants = cva(
         lg: "h-14 px-6 text-base",
         icon: "h-11 w-11",
         "icon-sm": "h-9 w-9 rounded-full",
-        fab: "h-16 w-16 rounded-full text-2xl shadow-lg",
+        fab: "h-16 w-16 rounded-full text-2xl shadow-lift",
       },
     },
     defaultVariants: {

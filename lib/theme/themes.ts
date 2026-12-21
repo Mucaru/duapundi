@@ -1,43 +1,92 @@
-export type ThemeId = "default" | "glass" | "pink" | "natal" | "summer";
+export type ThemeId = "default" | "malam" | "glass" | "pink" | "natal" | "summer";
 
 export interface ThemeDefinition {
   id: ThemeId;
   name: string;
-  emoji: string;
-  swatch: [string, string, string]; // 3 warna representatif buat preview di picker
-  statusBarColor: string; // buat sync <meta name="theme-color"> — status bar HP ikut tema
+  tagline: string;
+  /** [primary, accent, background, surface] — buat preview mini di picker */
+  swatch: [string, string, string, string];
+  /** <meta name="theme-color"> — status bar HP ikut tema. Disamain sama
+   *  warna BACKGROUND (bukan primary) karena header app sekarang nyatu
+   *  sama background, jadi status bar keliatan "nyambung". */
+  statusBarColor: string;
+  dark?: boolean;
 }
 
 export const THEMES: ThemeDefinition[] = [
-  { id: "default", name: "Klasik", emoji: "🌿", swatch: ["#1F5C4E", "#D88C6B", "#F7F9F7"], statusBarColor: "#1F5C4E" },
-  { id: "glass", name: "Glass", emoji: "🧊", swatch: ["#3B6FA0", "#EEF1F7", "#FFFFFF"], statusBarColor: "#FFFFFF" },
-  { id: "pink", name: "Pink", emoji: "🌸", swatch: ["#D6608C", "#F2A6C4", "#FDF3F6"], statusBarColor: "#D6608C" },
-  { id: "natal", name: "Natal", emoji: "🎄", swatch: ["#8C1F28", "#C99A3E", "#FBFAF7"], statusBarColor: "#8C1F28" },
-  { id: "summer", name: "Summer", emoji: "☀️", swatch: ["#EC8F2E", "#3AA6A6", "#FFFAF0"], statusBarColor: "#EC8F2E" },
+  { id: "default", name: "Klasik", tagline: "Hijau hutan, tenang", swatch: ["#1F5C4E", "#E0895F", "#F4F1EA", "#FFFDF8"], statusBarColor: "#F4F1EA" },
+  { id: "malam", name: "Malam", tagline: "Gelap, adem di mata", swatch: ["#7FD6B4", "#F2A36B", "#101614", "#18201D"], statusBarColor: "#101614", dark: true },
+  { id: "glass", name: "Glass", tagline: "Kaca buram, lembut", swatch: ["#3B6FA0", "#E2A26B", "#DCE6F4", "#FFFFFF"], statusBarColor: "#DCE6F4" },
+  { id: "pink", name: "Pink", tagline: "Manis tapi tegas", swatch: ["#C94F7C", "#F2A6C4", "#FCF1F4", "#FFFFFF"], statusBarColor: "#FCF1F4" },
+  { id: "natal", name: "Natal", tagline: "Merah hangat & emas", swatch: ["#8C1F28", "#C99A3E", "#F8F4EC", "#FFFDF8"], statusBarColor: "#F8F4EC" },
+  { id: "summer", name: "Summer", tagline: "Jeruk & laut", swatch: ["#D9751C", "#2E9A9A", "#FFF7EA", "#FFFFFF"], statusBarColor: "#FFF7EA" },
 ];
 
-const STORAGE_KEY = "money_tracker_theme";
+export const THEME_STORAGE_KEY = "money_tracker_theme";
+const THEME_EVENT = "mt-theme-change";
+
+function isThemeId(v: unknown): v is ThemeId {
+  return THEMES.some((t) => t.id === v);
+}
 
 export function getStoredTheme(): ThemeId {
   if (typeof window === "undefined") return "default";
-  const stored = localStorage.getItem(STORAGE_KEY);
-  return (THEMES.find((t) => t.id === stored)?.id as ThemeId) ?? "default";
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    return isThemeId(stored) ? stored : "default";
+  } catch {
+    return "default";
+  }
 }
 
 export function applyTheme(theme: ThemeId): void {
-  if (theme === "default") {
-    document.documentElement.removeAttribute("data-theme");
-  } else {
-    document.documentElement.setAttribute("data-theme", theme);
-  }
-  localStorage.setItem(STORAGE_KEY, theme);
+  const root = document.documentElement;
+  const def = THEMES.find((t) => t.id === theme) ?? THEMES[0];
+  if (theme === "default") root.removeAttribute("data-theme");
+  else root.setAttribute("data-theme", theme);
+  root.style.colorScheme = def.dark ? "dark" : "light";
 
-  // Sync <meta name="theme-color"> — ini yang nge-warnain status bar HP
-  // pas app di-install sebagai PWA. Next.js cuma set nilai awal statis
-  // lewat viewport export, gak otomatis ikut tema yang dipilih user di
-  // runtime, jadi kita update manual di sini.
-  const color = THEMES.find((t) => t.id === theme)?.statusBarColor ?? "#1F5C4E";
-  document
-    .querySelector('meta[name="theme-color"]')
-    ?.setAttribute("content", color);
+  // Status bar HP (PWA) — Next cuma set nilai awal statis, jadi update manual.
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.appendChild(meta);
+  }
+  meta.content = def.statusBarColor;
 }
+
+/** Ganti tema: apply ke DOM, simpan, & kabarin semua subscriber (termasuk
+ *  tab lain lewat event `storage`). Dulu tiap komponen punya useState
+ *  sendiri jadi maskot di kartu gak ikut ganti pas tema dipilih — bug. */
+export function setStoredTheme(theme: ThemeId): void {
+  applyTheme(theme);
+  try {
+    localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch {
+    /* private mode — tetap apply, cuma gak persist */
+  }
+  window.dispatchEvent(new Event(THEME_EVENT));
+}
+
+export function subscribeTheme(cb: () => void): () => void {
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === THEME_STORAGE_KEY) {
+      applyTheme(getStoredTheme());
+      cb();
+    }
+  };
+  window.addEventListener(THEME_EVENT, cb);
+  window.addEventListener("storage", onStorage);
+  return () => {
+    window.removeEventListener(THEME_EVENT, cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** Script blocking di <head>: pasang data-theme + theme-color SEBELUM
+ *  first paint, jadi gak ada "kedip" tema Klasik dulu (termasuk di halaman
+ *  login & layar PIN yang dulu gak pernah kena tema sama sekali). */
+export const THEME_BOOT_SCRIPT = `(function(){try{var m=${JSON.stringify(
+  Object.fromEntries(THEMES.map((t) => [t.id, [t.statusBarColor, t.dark ? 1 : 0]]))
+)};var t=localStorage.getItem(${JSON.stringify(THEME_STORAGE_KEY)});if(!t||!Object.prototype.hasOwnProperty.call(m,t))t="default";var r=document.documentElement;if(t!=="default")r.setAttribute("data-theme",t);r.style.colorScheme=m[t][1]?"dark":"light";var e=document.querySelector('meta[name="theme-color"]');if(e)e.setAttribute("content",m[t][0]);}catch(_){}})();`;

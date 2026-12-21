@@ -6,6 +6,7 @@ import { signIn, signUp, type ActionResult } from "@/actions/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Mascot } from "@/components/mascot/mascot";
 
 const initialState: ActionResult = { error: null };
 
@@ -25,13 +26,33 @@ export function AuthForm() {
   const isPending = mode === "signin" ? isSigningIn : isSigningUp;
 
   return (
+    <>
+    {/* Panel kiri — cuma desktop */}
+    <section className="theme-card-shell relative hidden flex-col justify-between overflow-hidden p-12 lg:flex">
+      <p className="font-display text-xl font-semibold">Money Tracker</p>
+      <div className="max-w-md">
+        <Mascot className="mb-8 h-44 w-44" mood="happy" bubble="right" greet="Hai! Aku Koin. Tap aku deh!" />
+        <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight">
+          Uang berdua,
+          <br />
+          <span className="italic">tercatat rapi.</span>
+        </h1>
+        <p className="mt-4 text-base text-hero-ink/75">
+          Nyatet 3 detik, jalan walau offline, sinkron otomatis ke pasangan.
+        </p>
+      </div>
+      <p className="text-xs text-hero-ink/60">Data tersimpan di device-mu dulu, baru disinkron.</p>
+    </section>
+
+    <div className="flex items-center justify-center px-6 py-12">
     <div className="w-full max-w-sm">
-      <div className="mb-8 text-center">
-        <p className="font-display text-3xl font-semibold text-ink">
-          Money Tracker
+      <div className="mb-8 flex flex-col items-center text-center lg:items-start lg:text-left">
+        <Mascot className="mb-3 h-24 w-24 lg:hidden" mood="happy" bubble="right" greet="Hai! Aku Koin 👋" />
+        <p className="font-display text-[2rem] font-semibold leading-tight text-ink">
+          {mode === "signin" ? "Selamat datang lagi" : "Mulai nyatet bareng"}
         </p>
         <p className="mt-1 text-sm text-ink-muted">
-          Catat keuangan kalian berdua, kapan aja.
+          {mode === "signin" ? "Masuk buat lanjut nyatet keuangan kalian." : "Bikin akun, gratis & cuma butuh semenit."}
         </p>
       </div>
 
@@ -39,7 +60,7 @@ export function AuthForm() {
         <button
           type="button"
           onClick={() => setMode("signin")}
-          className={`flex-1 rounded-xl py-2 text-sm font-semibold transition-colors ${
+          className={`flex-1 rounded-xl py-2.5 text-sm font-bold transition-colors ${
             mode === "signin" ? "bg-surface text-ink shadow-sm" : "text-ink-muted"
           }`}
         >
@@ -48,7 +69,7 @@ export function AuthForm() {
         <button
           type="button"
           onClick={() => setMode("signup")}
-          className={`flex-1 rounded-xl py-2 text-sm font-semibold transition-colors ${
+          className={`flex-1 rounded-xl py-2.5 text-sm font-bold transition-colors ${
             mode === "signup" ? "bg-surface text-ink shadow-sm" : "text-ink-muted"
           }`}
         >
@@ -102,5 +123,7 @@ export function AuthForm() {
         </Button>
       </form>
     </div>
+    </div>
+    </>
   );
 }

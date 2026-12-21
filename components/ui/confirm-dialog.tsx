@@ -29,8 +29,8 @@ export function ConfirmDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="sheet-overlay fixed inset-0 z-[60] bg-ink/40 backdrop-blur-[2px]" />
-        <DialogPrimitive.Content className="fixed left-1/2 top-1/2 z-[60] w-[90vw] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-3xl bg-surface p-6 shadow-xl">
+        <DialogPrimitive.Overlay className="sheet-overlay fixed inset-0 z-[60] backdrop-blur-[3px]" />
+        <DialogPrimitive.Content className="sheet-content fixed left-1/2 top-1/2 z-[60] w-[90vw] max-w-sm -translate-x-1/2 -translate-y-1/2 rounded-3xl border border-border bg-surface p-6 text-ink shadow-lift">
           <DialogPrimitive.Title className="font-display text-lg font-semibold text-ink">
             {title}
           </DialogPrimitive.Title>

@@ -4,27 +4,24 @@ import { useState } from "react";
 import { useHousehold } from "@/hooks/use-household";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useActiveWallet } from "@/hooks/use-active-wallet";
-import { BalanceCard } from "@/components/summary/balance-card";
-import { QuickAddSheet } from "@/components/transaction/quick-add-sheet";
-import { TransactionList } from "@/components/transaction/transaction-list";
-import { TransactionDetailSheet } from "@/components/transaction/transaction-detail-sheet";
+import { usePinLock } from "@/hooks/use-pin-lock";
 import type { Transaction } from "@/types";
-import {
-  dateRangeToBounds,
-  DATE_RANGE_LABELS,
-  type DateRangeFilter,
-} from "@/components/transaction/transaction-filters";
+import type { DateRangeFilter } from "@/components/transaction/transaction-filters";
+import { QuickAddSheet } from "@/components/transaction/quick-add-sheet";
 import { BulkAddSheet } from "@/components/transaction/bulk-add-sheet";
-import { ThemePickerSheet } from "@/components/theme/theme-picker-sheet";
-import { TransactionFilterSheet } from "@/components/transaction/transaction-filter-sheet";
+import { TransactionDetailSheet } from "@/components/transaction/transaction-detail-sheet";
 import { WalletSwitcher } from "@/components/wallet/wallet-switcher";
 import { SyncStatusBadge } from "@/components/layout/sync-status-badge";
 import { SyncProvider } from "@/components/providers/sync-provider";
-import { SettingsMenu } from "@/components/layout/settings-menu";
 import { BudgetManagerSheet } from "@/components/budget/budget-manager-sheet";
-import { BudgetWarningBanner } from "@/components/budget/budget-warning-banner";
 import { PinLockScreen } from "@/components/pin/pin-lock-screen";
-import { usePinLock } from "@/hooks/use-pin-lock";
+import { BottomNav, SideNav, type AppTab } from "@/components/layout/app-nav";
+import { HomeView } from "@/components/views/home-view";
+import { HistoryView } from "@/components/views/history-view";
+import { StatsView } from "@/components/views/stats-view";
+import { ProfileView } from "@/components/views/profile-view";
+import { Mascot } from "@/components/mascot/mascot";
+import { greetingForHour } from "@/lib/utils";
 
 interface HomeClientProps {
   fallbackName: string;
@@ -34,16 +31,16 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
   const { ready, bootstrapError, household, wallets, categories, members } = useHousehold();
   const { userId } = useCurrentUser();
   const { locked, unlock, ready: pinReady } = usePinLock();
+  const [tab, setTab] = useState<AppTab>("home");
   const [dateRange, setDateRange] = useState<DateRangeFilter>("this_month");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [userFilter, setUserFilter] = useState<string | null>(null);
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
-  const [themeSheetOpen, setThemeSheetOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [bulkOpen, setBulkOpen] = useState(false);
 
-  // Akun (dompet) aktif — konsep baru: transaksi baru & riwayat SELALU
-  // scoped ke akun ini, gak ada pilihan dompet lagi tiap input data.
-  // Ganti akun lewat WalletSwitcher di header.
+  // Akun (dompet) aktif — transaksi baru & riwayat SELALU scoped ke sini.
   const { active: activeWallet, visibleWallets, setActive } = useActiveWallet(
     household?.id ?? "",
     userId,
@@ -60,144 +57,152 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
 
   if (!ready) {
     return (
-      <main className="flex min-h-svh items-center justify-center bg-background">
-        <p className="text-sm text-ink-muted">Memuat...</p>
-      </main>
-    );
-  }
-
-  if (bootstrapError && !household) {
-    return (
-      <main className="flex min-h-svh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
-        <p className="text-sm text-ink-muted">{bootstrapError}</p>
+      <main className="flex min-h-svh flex-col items-center justify-center gap-3 bg-background">
+        <Mascot className="h-24 w-24" mood="calm" interactive={false} track={false} />
+        <p className="text-sm font-semibold text-ink-muted">Nyiapin catatanmu…</p>
       </main>
     );
   }
 
   if (!household) {
     return (
-      <main className="flex min-h-svh items-center justify-center bg-background px-6 text-center">
-        <p className="text-sm text-ink-muted">
-          Household tidak ditemukan. Coba muat ulang saat online.
+      <main className="flex min-h-svh flex-col items-center justify-center gap-3 bg-background px-6 text-center">
+        <Mascot className="h-28 w-28" mood="worried" track={false} />
+        <p className="max-w-xs text-sm text-ink-muted">
+          {bootstrapError ?? "Household tidak ditemukan. Coba muat ulang saat online."}
         </p>
       </main>
     );
   }
 
-  const extraFilterCount = [categoryFilter, userFilter].filter((v) => v !== null).length;
-  const rangeLabel =
-    extraFilterCount === 0
-      ? DATE_RANGE_LABELS[dateRange]
-      : `${DATE_RANGE_LABELS[dateRange]} · ${extraFilterCount} filter`;
+  function goTab(next: AppTab) {
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  }
+
+  function openBulk() {
+    setAddOpen(false);
+    setBulkOpen(true);
+  }
 
   return (
-    <main className="theme-main min-h-svh bg-background pb-6">
+    <div className="theme-main flex min-h-svh bg-background">
       <SyncProvider householdId={household.id} />
-      <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3 px-6 pt-6">
-        <div className="flex items-center gap-2">
-          <p className="font-display text-lg font-semibold text-ink">{household.name}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {userId && (
-            <>
-              <BulkAddSheet
+
+      <SideNav
+        tab={tab}
+        onTabChange={goTab}
+        onAdd={() => setAddOpen(true)}
+        onBulkAdd={openBulk}
+        householdName={household.name}
+      />
+
+      <main className="min-w-0 flex-1 pb-32 lg:pb-12">
+        <div className="mx-auto w-full max-w-2xl px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:max-w-5xl lg:px-10 lg:pt-8">
+          {/* Top bar: sapaan + akun aktif + status sinkron */}
+          <div className="flex items-center justify-between gap-3 py-2">
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-ink-muted">{greetingForHour()},</p>
+              <p className="truncate font-display text-xl font-semibold leading-tight text-ink">{fallbackName}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <WalletSwitcher active={activeWallet} wallets={visibleWallets} onSwitch={setActive} />
+              <SyncStatusBadge householdId={household.id} compact />
+            </div>
+          </div>
+
+          <div key={tab} className="animate-enter">
+            {tab === "home" && (
+              <HomeView
+                householdId={household.id}
                 categories={categories}
+                wallets={wallets}
+                members={members}
+                currentUserId={userId}
                 activeWallet={activeWallet}
-                householdId={household.id}
-                userId={userId}
+                dateRange={dateRange}
+                onDateRangeChange={setDateRange}
+                onSelectTransaction={setSelectedTransaction}
+                onOpenBudget={() => setBudgetSheetOpen(true)}
+                onGoHistory={() => goTab("history")}
+                onGoStats={() => goTab("stats")}
               />
-              <SettingsMenu
+            )}
+            {tab === "history" && (
+              <HistoryView
                 householdId={household.id}
+                categories={categories}
+                wallets={wallets}
+                members={members}
+                currentUserId={userId}
+                activeWallet={activeWallet}
+                dateRange={dateRange}
+                onDateRangeChange={setDateRange}
+                categoryFilter={categoryFilter}
+                onCategoryChange={setCategoryFilter}
+                userFilter={userFilter}
+                onUserFilterChange={setUserFilter}
+                onSelectTransaction={setSelectedTransaction}
+              />
+            )}
+            {tab === "stats" && (
+              <StatsView
+                householdId={household.id}
+                categories={categories}
+                members={members}
+                currentUserId={userId}
+                activeWallet={activeWallet}
+                dateRange={dateRange}
+                onDateRangeChange={setDateRange}
+                onOpenBudget={() => setBudgetSheetOpen(true)}
+              />
+            )}
+            {tab === "profile" && userId && (
+              <ProfileView
+                householdId={household.id}
+                householdName={household.name}
+                userName={fallbackName}
                 userId={userId}
                 members={members}
                 onOpenBudget={() => setBudgetSheetOpen(true)}
-                onOpenTheme={() => setThemeSheetOpen(true)}
+                onOpenBulk={openBulk}
               />
-            </>
-          )}
-          <SyncStatusBadge householdId={household.id} />
+            )}
+          </div>
         </div>
-      </div>
+      </main>
 
-      <div className="mt-2 px-6">
-        <WalletSwitcher active={activeWallet} wallets={visibleWallets} onSwitch={setActive} />
-      </div>
-
-      <BalanceCard
-        householdId={household.id}
-        greetingName={fallbackName}
-        members={members}
-        currentUserId={userId}
-        dateFrom={dateRangeToBounds(dateRange).from}
-        dateTo={dateRangeToBounds(dateRange).to}
-        categoryId={categoryFilter}
-        userFilter={userFilter}
-        walletId={activeWallet?.id ?? null}
-        rangeLabel={rangeLabel}
-      />
-
-      <div className="mt-4">
-        <BudgetWarningBanner
-          householdId={household.id}
-          onOpenBudget={() => setBudgetSheetOpen(true)}
-        />
-      </div>
-
-      <div className="mt-4 space-y-4">
-        <TransactionFilterSheet
-          householdId={household.id}
-          activeWallet={activeWallet}
-          categories={categories}
-          allWallets={wallets}
-          members={members}
-          currentUserId={userId}
-          dateRange={dateRange}
-          onDateRangeChange={setDateRange}
-          categoryId={categoryFilter}
-          onCategoryChange={setCategoryFilter}
-          userFilter={userFilter}
-          onUserFilterChange={setUserFilter}
-        />
-        <TransactionList
-          householdId={household.id}
-          categories={categories}
-          wallets={wallets}
-          members={members}
-          currentUserId={userId}
-          dateFrom={dateRangeToBounds(dateRange).from}
-          dateTo={dateRangeToBounds(dateRange).to}
-          categoryId={categoryFilter}
-          userFilter={userFilter}
-          walletId={activeWallet?.id ?? null}
-          onSelectTransaction={setSelectedTransaction}
-        />
-      </div>
+      <BottomNav tab={tab} onTabChange={goTab} onAdd={() => setAddOpen(true)} />
 
       {userId && (
-        <TransactionDetailSheet
-          transaction={selectedTransaction}
-          categories={categories}
-          userId={userId}
-          onClose={() => setSelectedTransaction(null)}
-        />
+        <>
+          <QuickAddSheet
+            open={addOpen}
+            onOpenChange={setAddOpen}
+            onSwitchToBulk={openBulk}
+            categories={categories}
+            activeWallet={activeWallet}
+            householdId={household.id}
+            userId={userId}
+          />
+          <BulkAddSheet
+            open={bulkOpen}
+            onOpenChange={setBulkOpen}
+            categories={categories}
+            activeWallet={activeWallet}
+            householdId={household.id}
+            userId={userId}
+          />
+          <TransactionDetailSheet
+            transaction={selectedTransaction}
+            categories={categories}
+            userId={userId}
+            onClose={() => setSelectedTransaction(null)}
+          />
+        </>
       )}
 
-      <BudgetManagerSheet
-        householdId={household.id}
-        open={budgetSheetOpen}
-        onOpenChange={setBudgetSheetOpen}
-      />
-
-      <ThemePickerSheet open={themeSheetOpen} onOpenChange={setThemeSheetOpen} />
-
-      {userId && (
-        <QuickAddSheet
-          categories={categories}
-          activeWallet={activeWallet}
-          householdId={household.id}
-          userId={userId}
-        />
-      )}
-    </main>
+      <BudgetManagerSheet householdId={household.id} open={budgetSheetOpen} onOpenChange={setBudgetSheetOpen} />
+    </div>
   );
 }

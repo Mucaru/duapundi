@@ -8,7 +8,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Numpad } from "./numpad";
 import { updateTransactionLocal, deleteTransactionLocal } from "@/lib/db/transactions";
-import { cn } from "@/lib/utils";
+import { parseLocalDate } from "@/lib/utils";
+import { CategoryGrid, sortCategories } from "./form-parts";
 
 interface TransactionDetailSheetProps {
   transaction: Transaction | null;
@@ -41,9 +42,7 @@ function TransactionEditForm({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
-  const visibleCategories = categories
-    .filter((c) => c.type === transaction.type)
-    .sort((a, b) => (b.is_favorite ? 1 : 0) - (a.is_favorite ? 1 : 0) || a.sort_order - b.sort_order);
+  const visibleCategories = sortCategories(categories, transaction.type);
 
   const hasChanges =
     parseInt(amount || "0", 10) !== transaction.amount ||
@@ -80,44 +79,32 @@ function TransactionEditForm({
         <button
           type="button"
           onClick={() => setConfirmDelete(true)}
-          className="mr-8 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-danger hover:bg-expense-soft"
+          className="tap-feedback mr-10 flex items-center gap-1.5 rounded-full bg-expense-soft px-3 py-1.5 text-xs font-bold text-danger"
         >
           <Trash2 className="h-3.5 w-3.5" />
           Hapus
         </button>
       </div>
 
-      <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
-        {visibleCategories.map((cat) => (
-          <button
-            key={cat.id}
-            type="button"
-            onClick={() => setCategoryId(cat.id)}
-            className={cn(
-              "flex shrink-0 flex-col items-center gap-1 rounded-2xl border px-4 py-3 text-xs font-medium transition-colors",
-              categoryId === cat.id
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border bg-surface text-ink-muted"
-            )}
-          >
-            <span
-              className="flex h-9 w-9 items-center justify-center rounded-full text-sm"
-              style={{ backgroundColor: `${cat.color}22`, color: cat.color }}
-            >
-              {cat.name.charAt(0)}
-            </span>
-            {cat.name}
-          </button>
-        ))}
+      <p className="mt-1 text-sm text-ink-muted">
+        {transaction.type === "income" ? "Pemasukan" : "Pengeluaran"} ·{" "}
+        {parseLocalDate(transaction.date).toLocaleDateString("id-ID", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}
+      </p>
+
+      <div className="mt-4">
+        <CategoryGrid categories={visibleCategories} value={categoryId} onChange={setCategoryId} />
       </div>
 
-      <Numpad value={amount} onChange={setAmount} />
+      <div className="mt-4">
+        <Numpad value={amount} onChange={setAmount} tone={transaction.type} />
+      </div>
+
 
       <input
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Catatan (opsional)"
-        className="mt-4 w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm text-ink placeholder:text-ink-muted"
+        className="mt-3 w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink placeholder:text-ink-muted/80"
       />
 
       <Button

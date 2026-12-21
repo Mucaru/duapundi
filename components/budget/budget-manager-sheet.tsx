@@ -180,19 +180,19 @@ export function BudgetManagerSheet({ householdId, open, onOpenChange }: BudgetMa
             </SheetTitle>
 
             {totalLimit > 0 && (
-              <div className="mt-4 rounded-2xl bg-primary px-4 py-3.5 text-primary-foreground">
-                <p className="text-xs text-primary-foreground/70">Total budget bulan ini</p>
+              <div className="mt-4 theme-card-shell rounded-2xl px-4 py-3.5">
+                <p className="text-xs text-hero-ink/70">Total budget bulan ini</p>
                 <p className="mt-0.5 font-display text-xl font-semibold tabular-nums">
                   {formatIDR(totalSpent)}{" "}
-                  <span className="text-sm font-normal text-primary-foreground/70">
+                  <span className="text-sm font-normal text-hero-ink/70">
                     / {formatIDR(totalLimit)}
                   </span>
                 </p>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-hero-ink/15">
                   <div
                     className={cn(
                       "h-full rounded-full transition-all",
-                      totalSpent > totalLimit ? "bg-danger" : "bg-white"
+                      totalSpent > totalLimit ? "bg-danger" : "bg-hero-ink"
                     )}
                     style={{ width: `${Math.min(100, Math.round((totalSpent / totalLimit) * 100))}%` }}
                   />

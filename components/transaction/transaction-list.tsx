@@ -2,12 +2,71 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
+import { CloudOff } from "lucide-react";
 import { db } from "@/lib/db/schema";
 import { listTransactions } from "@/lib/db/transactions";
-import { formatIDR } from "@/lib/utils";
+import { formatIDR, localISODate, parseLocalDate, shiftDays, cn } from "@/lib/utils";
 import type { Category, Transaction, Wallet } from "@/types";
+import { CategoryBadge } from "./form-parts";
+import { Mascot } from "@/components/mascot/mascot";
 
 const PAGE_SIZE = 30;
+
+export function formatDateLabel(dateStr: string): string {
+  const today = localISODate();
+  if (dateStr === today) return "Hari ini";
+  if (dateStr === shiftDays(today, -1)) return "Kemarin";
+  return parseLocalDate(dateStr).toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+}
+
+interface RowProps {
+  tx: Transaction;
+  category: Category | undefined;
+  memberLabel?: string | null;
+  walletLabel?: string | null;
+  pending?: boolean;
+  onClick?: () => void;
+}
+
+export function TransactionRow({ tx, category, memberLabel, walletLabel, pending, onClick }: RowProps) {
+  const isIncome = tx.type === "income";
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="group flex w-full items-center gap-3 rounded-2xl px-2.5 py-2.5 text-left transition-colors hover:bg-surface-muted/70 active:bg-surface-muted"
+    >
+      <CategoryBadge category={category} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-semibold text-ink">{category?.name ?? "Tanpa kategori"}</p>
+        <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
+          {tx.note ? <span className="truncate">{tx.note}</span> : null}
+          {memberLabel && (
+            <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-px text-[10px] font-semibold">{memberLabel}</span>
+          )}
+          {walletLabel && (
+            <span className="shrink-0 rounded-md bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary">{walletLabel}</span>
+          )}
+        </div>
+      </div>
+      <div className="shrink-0 text-right">
+        <p className={cn("text-sm font-bold tabular-nums", isIncome ? "text-income" : "text-ink")}>
+          {isIncome ? "+" : "−"}
+          {formatIDR(tx.amount)}
+        </p>
+        {pending && (
+          <p className="mt-0.5 flex items-center justify-end gap-1 text-[10px] font-semibold text-accent-warm">
+            <CloudOff className="h-3 w-3" /> belum sync
+          </p>
+        )}
+      </div>
+    </button>
+  );
+}
 
 interface TransactionListProps {
   householdId: string;
@@ -20,20 +79,10 @@ interface TransactionListProps {
   categoryId?: string | null;
   userFilter?: string | null;
   walletId?: string | null;
+  search?: string;
+  limit?: number; // mode ringkas (beranda): tanpa pagination
   onSelectTransaction?: (transaction: Transaction) => void;
-}
-
-function formatDateLabel(dateStr: string): string {
-  const date = new Date(dateStr);
-  const today = new Date().toISOString().slice(0, 10);
-  const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-  if (dateStr === today) return "Hari ini";
-  if (dateStr === yesterday) return "Kemarin";
-  return date.toLocaleDateString("id-ID", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  emptyHint?: string;
 }
 
 export function TransactionList({
@@ -47,7 +96,10 @@ export function TransactionList({
   categoryId,
   userFilter,
   walletId,
+  search = "",
+  limit,
   onSelectTransaction,
+  emptyHint,
 }: TransactionListProps) {
   const pendingIds = useLiveQuery(async () => {
     const items = await db.sync_queue.where("entity").equals("transaction").toArray();
@@ -66,128 +118,115 @@ export function TransactionList({
     [householdId, dateFrom, dateTo, categoryId, userFilter, walletId]
   );
 
-  function memberLabel(userId: string): string {
-    if (userId === currentUserId) return "Kamu";
-    return members.find((m) => m.id === userId)?.name ?? "?";
-  }
-
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
 
-  // Reset pagination tiap kali filter berubah — angka "30 pertama" dari
-  // hasil filter lama gak relevan lagi buat hasil filter yang baru. Pola
-  // "derived state saat render" (bandingin key filter sebelumnya), bukan
-  // useEffect+setState, biar gak ada cascading render ekstra.
-  const filterKey = `${householdId}|${dateFrom}|${dateTo}|${categoryId}|${userFilter}|${walletId}`;
+  // Reset pagination tiap filter berubah — derived state saat render.
+  const filterKey = `${householdId}|${dateFrom}|${dateTo}|${categoryId}|${userFilter}|${walletId}|${search}`;
   const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
   if (filterKey !== prevFilterKey) {
     setPrevFilterKey(filterKey);
     setVisibleCount(PAGE_SIZE);
   }
 
-  if (!transactions) {
-    return <p className="px-6 text-sm text-ink-muted">Memuat...</p>;
+  function memberLabel(userId: string): string {
+    if (userId === currentUserId) return "Kamu";
+    return members.find((m) => m.id === userId)?.name ?? "?";
   }
 
-  if (transactions.length === 0) {
-    const isFiltered = Boolean(dateFrom || dateTo || categoryId || userFilter || walletId);
+  if (!transactions) {
     return (
-      <div className="px-6 py-16 text-center">
-        <p className="text-sm text-ink-muted">
-          {isFiltered
-            ? "Gak ada transaksi yang cocok sama filter ini."
-            : "Belum ada transaksi. Tap tombol + untuk mulai catat."}
+      <div className="space-y-2" aria-busy="true">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="flex items-center gap-3 px-2.5 py-2.5">
+            <div className="h-11 w-11 animate-pulse rounded-[0.9rem] bg-surface-muted" />
+            <div className="flex-1 space-y-2">
+              <div className="h-3 w-1/3 animate-pulse rounded bg-surface-muted" />
+              <div className="h-2.5 w-1/4 animate-pulse rounded bg-surface-muted" />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? transactions.filter((t) => {
+        const cat = categories.find((c) => c.id === t.category_id)?.name ?? "";
+        return (
+          cat.toLowerCase().includes(q) ||
+          (t.note ?? "").toLowerCase().includes(q) ||
+          String(t.amount).includes(q.replace(/\D/g, "") || "\u0000")
+        );
+      })
+    : transactions;
+
+  if (filtered.length === 0) {
+    const isFiltered = Boolean(q || categoryId || userFilter);
+    return (
+      <div className="flex flex-col items-center px-6 py-12 text-center">
+        <Mascot className="h-24 w-24" mood={isFiltered ? "calm" : "sleepy"} bubble="top" track={false} />
+        <p className="mt-3 font-display text-lg font-semibold text-ink">
+          {isFiltered ? "Gak ketemu" : "Masih kosong"}
+        </p>
+        <p className="mt-1 max-w-xs text-sm text-ink-muted">
+          {emptyHint ??
+            (isFiltered
+              ? "Gak ada transaksi yang cocok. Coba longgarin filter atau kata kuncinya."
+              : "Belum ada transaksi di periode ini. Tap tombol + buat mulai nyatet.")}
         </p>
       </div>
     );
   }
 
-  // Group by date — cuma dari transaksi yang lagi "ditampilkan"
-  // (dibatasi pagination), bukan seluruh hasil filter.
-  const visibleTransactions = transactions.slice(0, visibleCount);
-  const hasMore = transactions.length > visibleCount;
+  const catById = new Map(categories.map((c) => [c.id, c]));
+  const walletById = new Map(wallets.map((w) => [w.id, w]));
+  const cap = limit ?? visibleCount;
+  const visible = filtered.slice(0, cap);
+  const hasMore = !limit && filtered.length > visibleCount;
 
-  const groups = visibleTransactions.reduce<Record<string, typeof transactions>>(
-    (acc, tx) => {
-      (acc[tx.date] ??= []).push(tx);
-      return acc;
-    },
-    {}
-  );
+  const groups = visible.reduce<Record<string, Transaction[]>>((acc, tx) => {
+    (acc[tx.date] ??= []).push(tx);
+    return acc;
+  }, {});
 
   return (
-    <div className="space-y-6 px-6 pb-28">
-      {Object.entries(groups).map(([date, txs]) => (
-        <div key={date}>
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-muted">
-            {formatDateLabel(date)}
-          </p>
-          <div className="space-y-1">
-            {txs.map((tx) => {
-              const category = categories.find((c) => c.id === tx.category_id);
-              const isPending = pendingIds?.has(tx.id) ?? false;
-              return (
-                <button
+    <div className="space-y-5">
+      {Object.entries(groups).map(([date, txs]) => {
+        const net = txs.reduce((s, t) => s + (t.type === "income" ? t.amount : -t.amount), 0);
+        return (
+          <section key={date}>
+            <div className="mb-1 flex items-baseline justify-between px-2.5">
+              <p className="text-xs font-bold uppercase tracking-wider text-ink-muted">{formatDateLabel(date)}</p>
+              <p className={cn("text-xs font-semibold tabular-nums", net >= 0 ? "text-income" : "text-ink-muted")}>
+                {net >= 0 ? "+" : "−"}
+                {formatIDR(Math.abs(net))}
+              </p>
+            </div>
+            <div className="space-y-0.5">
+              {txs.map((tx) => (
+                <TransactionRow
                   key={tx.id}
-                  type="button"
+                  tx={tx}
+                  category={catById.get(tx.category_id)}
+                  memberLabel={members.length > 1 ? memberLabel(tx.user_id) : null}
+                  walletLabel={!walletId && wallets.length > 1 ? walletById.get(tx.wallet_id)?.name ?? "?" : null}
+                  pending={pendingIds?.has(tx.id) ?? false}
                   onClick={() => onSelectTransaction?.(tx)}
-                  className="theme-surface flex w-full items-center gap-3 rounded-2xl bg-surface px-3 py-3 text-left transition-colors active:bg-surface-muted"
-                >
-                  <span
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-                    style={{
-                      backgroundColor: `${category?.color ?? "#999"}22`,
-                      color: category?.color ?? "#999",
-                    }}
-                  >
-                    {category?.name.charAt(0) ?? "?"}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-ink">
-                      {category?.name ?? "Tanpa kategori"}
-                    </p>
-                    <div className="flex items-center gap-1.5">
-                      {tx.note && (
-                        <p className="truncate text-xs text-ink-muted">{tx.note}</p>
-                      )}
-                      {members.length > 1 && (
-                        <span className="shrink-0 rounded-full bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
-                          {memberLabel(tx.user_id)}
-                        </span>
-                      )}
-                      {wallets.length > 1 && (
-                        <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">
-                          {wallets.find((w) => w.id === tx.wallet_id)?.name ?? "?"}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <p
-                      className={`text-sm font-semibold tabular-nums ${
-                        tx.type === "income" ? "text-income" : "text-expense"
-                      }`}
-                    >
-                      {tx.type === "income" ? "+" : "-"}
-                      {formatIDR(tx.amount)}
-                    </p>
-                    {isPending && (
-                      <p className="text-[10px] text-accent-warm">Belum sync</p>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+                />
+              ))}
+            </div>
+          </section>
+        );
+      })}
 
       {hasMore && (
         <button
           type="button"
           onClick={() => setVisibleCount((c) => c + PAGE_SIZE)}
-          className="w-full rounded-2xl border border-border bg-surface py-3 text-sm font-medium text-ink-muted"
+          className="tap-feedback w-full rounded-2xl border border-dashed border-border py-3 text-sm font-semibold text-ink-muted hover:text-ink"
         >
-          Muat {Math.min(PAGE_SIZE, transactions.length - visibleCount)} transaksi lagi
+          Muat {Math.min(PAGE_SIZE, filtered.length - visibleCount)} transaksi lagi
         </button>
       )}
     </div>

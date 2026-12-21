@@ -178,5 +178,5 @@ export async function listTransactions(
     })
     .toArray();
 
-  return items.sort((a, b) => b.date.localeCompare(a.date));
+  return items.sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
 }

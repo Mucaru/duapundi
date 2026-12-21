@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Lock } from "lucide-react";
 import { PinPad } from "./pin-pad";
 import { verifyPin, markUnlocked } from "@/lib/pin";
 import { cn } from "@/lib/utils";
+import { Mascot } from "@/components/mascot/mascot";
 
 interface PinLockScreenProps {
   onUnlock: () => void;
@@ -22,23 +22,22 @@ export function PinLockScreen({ onUnlock }: PinLockScreenProps) {
     } else {
       setError(true);
       setKey((k) => k + 1);
-      setTimeout(() => setError(false), 600);
+      navigator.vibrate?.([30, 40, 30]);
+      setTimeout(() => setError(false), 900);
     }
   }
 
   return (
-    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-background px-6">
-      <div
-        className={cn(
-          "mb-6 flex h-16 w-16 items-center justify-center rounded-3xl bg-primary text-primary-foreground shadow-sm transition-transform",
-          error && "animate-pulse"
-        )}
-      >
-        <Lock className="h-7 w-7" />
-      </div>
-      <p className="font-display text-2xl font-semibold text-ink">Masukkan PIN</p>
-      <p className={cn("mt-1 mb-10 text-sm", error ? "text-danger" : "text-ink-muted")}>
-        {error ? "PIN salah, coba lagi." : "Buka Money Tracker kamu"}
+    <div className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-y-auto bg-background px-6 py-8">
+      <Mascot
+        className="mb-4 h-28 w-28"
+        mood={error ? "worried" : "calm"}
+        bubble="right"
+        lines={["Psst, PIN-nya cuma kamu yang tau.", "Aku jagain dompetnya kok."]}
+      />
+      <p className="font-display text-[1.75rem] font-semibold text-ink">Masukkan PIN</p>
+      <p className={cn("mb-8 mt-1 text-sm font-medium", error ? "text-danger" : "text-ink-muted")}>
+        {error ? "PIN salah, coba lagi ya." : "Buka Money Tracker kamu"}
       </p>
       <PinPad key={key} onComplete={handleComplete} error={error} />
     </div>

@@ -1,6 +1,25 @@
 import type { Metadata, Viewport } from "next";
+import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { THEME_BOOT_SCRIPT } from "@/lib/theme/themes";
 
 import "./globals.css";
+
+// Font sempat ke-hapus dari layout, padahal CSS masih nyari
+// --font-fraunces / --font-jakarta → semua judul jatuh ke font sistem.
+const fraunces = Fraunces({
+  variable: "--font-fraunces",
+  subsets: ["latin"],
+  weight: ["500", "600", "700"],
+  style: ["normal", "italic"],
+  display: "swap",
+});
+
+const jakarta = Plus_Jakarta_Sans({
+  variable: "--font-jakarta",
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700", "800"],
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "Money Tracker",
@@ -21,11 +40,12 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#1F5C4E",
+  themeColor: "#F4F1EA",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({
@@ -34,10 +54,16 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+    // suppressHydrationWarning: boot script ngubah data-theme & style
+    // di <html> sebelum React hydrate — DOM yang menang, memang disengaja.
     <html
       lang="id"
-      className={`h-full antialiased`}
+      suppressHydrationWarning
+      className={`${fraunces.variable} ${jakarta.variable} h-full antialiased`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
+      </head>
       <body className="min-h-full flex flex-col bg-background text-foreground">
         {children}
       </body>

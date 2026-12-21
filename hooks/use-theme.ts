@@ -1,22 +1,15 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
-import { getStoredTheme, applyTheme, type ThemeId } from "@/lib/theme/themes";
+import { useSyncExternalStore } from "react";
+import { getStoredTheme, setStoredTheme, subscribeTheme, type ThemeId } from "@/lib/theme/themes";
 
+/**
+ * Satu sumber kebenaran buat tema (external store), jadi semua komponen
+ * yang pakai hook ini — maskot, picker, kartu saldo — selalu sinkron.
+ * Server snapshot "default" biar hydration aman; DOM-nya sendiri udah
+ * dipasang duluan sama THEME_BOOT_SCRIPT di layout.
+ */
 export function useTheme() {
-  const [theme, setThemeState] = useState<ThemeId>(() => getStoredTheme());
-
-  // useLayoutEffect di sini cuma buat sync DOM attribute (external
-  // system), BUKAN setState — apply tema ke <html> sebelum paint biar
-  // minim "flash" tema default sebelum tema pilihan user ke-apply.
-  useLayoutEffect(() => {
-    applyTheme(theme);
-  }, [theme]);
-
-  function setTheme(next: ThemeId) {
-    setThemeState(next);
-    applyTheme(next);
-  }
-
-  return { theme, setTheme };
+  const theme = useSyncExternalStore<ThemeId>(subscribeTheme, getStoredTheme, () => "default");
+  return { theme, setTheme: setStoredTheme };
 }

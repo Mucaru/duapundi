@@ -2,7 +2,7 @@ import { AuthForm } from "@/components/auth/auth-form";
 
 export default function LoginPage() {
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background px-6 py-12">
+    <main className="grid min-h-svh bg-background lg:grid-cols-2">
       <AuthForm />
     </main>
   );
