@@ -208,11 +208,11 @@ Sebelum coding sama sekali, disepakati dulu:
 - **Akun**: pengaturan jadi halaman (bukan menu sheet), pemilih tema pakai preview ASLI tiap tema.
 - **Form transaksi**: grid kategori (bukan scroll samping), pilih tanggal (Hari ini / Kemarin / lainnya), numpad berwarna sesuai tipe.
 
-### 🐹 Maskot baru: Cimol si hamster (ganti Koin)
-- **Konsep**: satu catatan = satu kuaci. Belum nyatet hari ini → Cimol laper (bawa mangkok kosong); tiap nyimpen → kuaci jatuh, dikunyah, pesta. Pipinya makin gembul sesuai jumlah catatan hari itu.
+### 🐱 Maskot: Cemong si kucing belang tiga (ganti Koin)
+- **Konsep**: satu catatan = satu ikan. Belum nyatet hari ini → Cemong laper (bawa mangkok kosong); tiap nyimpen → ikan jatuh, dikunyah, pesta. Pipinya makin gembul sesuai jumlah catatan hari itu.
 - **Hidup**: napas, kedip, kuping & hidung gerak, badan condong ke arah jari/kursor, sesekali garuk/ngunyah/dadah sendiri. Tap = ngobrol, tekan-tahan = dielus, tap beruntun = pusing.
 - **Kartu streak** di Beranda (`streak-card.tsx`): 7 hari terakhir, target berikutnya (3/7/14/30/…), tombol Catat kalau hari ini kosong. Logika di `lib/streak.ts`.
-- **MascotPeek**: nyatet dari tab lain / pas halaman ke-scroll → Cimol nongol dari balik nav.
+- **MascotPeek**: nyatet dari tab lain / pas halaman ke-scroll → Cemong nongol dari balik nav.
 - **Tetap ringan**: SVG + CSS (transform/opacity), tanpa library/gambar baru, animasi di-pause kalau di luar layar, hormat `prefers-reduced-motion`.
 
 **Bug tema yang di-fix (v2):**

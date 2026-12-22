@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeId } from "@/lib/theme/themes";
 import { cn } from "@/lib/utils";
-import { Hamster } from "./hamster";
+import { Cat } from "./cat";
 
 /**
- * "Cimol" — hamster penjaga dompet. Tiap transaksi = satu kuaci buat dia:
+ * "Cemong" — kucing belang tiga penjaga dompet. Tiap transaksi = satu ikan buat dia:
  * - idle: napas, kedip, kuping gerak, badan & mata ngikutin kursor/jari,
  *   sesekali gerak sendiri (garuk kuping, dadah, ngunyah)
  * - tap: reaksi acak + omongan; tap beruntun: pusing; tekan-tahan: dielus
- * - `cheerMascot()` → makan kuaci lalu pesta tiap transaksi kesimpen
+ * - `cheerMascot()` → makan ikan lalu pesta tiap transaksi kesimpen
  * - `fullness` → pipinya makin gembul tiap kali nyatet hari itu
  * Ringan: SVG + CSS doang, animasi berhenti kalau lagi gak keliatan.
  */
@@ -39,14 +39,14 @@ export function cheerMascot(detail: CheerDetail = {}) {
 }
 
 const DEFAULT_LINES: Record<MascotMood, string[]> = {
-  happy: ["Dompet aman, pipi gembul!", "Mantap, tetap konsisten ya!", "Nyam... kuacinya enak."],
-  calm: ["Halo! Ada yang mau dicatat?", "Jajan kecil juga dicatat ya.", "Coba elus aku, tekan yang lama!"],
-  hungry: ["Kruyuuk... catat satu yuk!", "Satu catatan = satu kuaci buatku.", "Cuma 3 detik kok, janji!"],
+  happy: ["Dompet aman, pipi gembul!", "Mantap, tetap konsisten ya!", "Nyam... ikannya enak."],
+  calm: ["Meong! Ada yang mau dicatat?", "Jajan kecil juga dicatat ya.", "Coba elus aku, tekan yang lama!"],
+  hungry: ["Meooong... laper. Catat satu yuk!", "Satu catatan = satu ikan buatku.", "Cuma 3 detik kok, janji!"],
   worried: ["Waduh, pengeluaran lagi ngebut...", "Pelan-pelan jajannya ya.", "Gapapa, yang penting tetap dicatat!"],
   sleepy: ["Hoaam... udah malem nih.", "Makasih udah nyatet. Bobo yuk.", "Zzz... eh, aku bangun kok."],
-  party: ["Yeay, kecatet!", "Nyam! Satu kuaci lagi.", "Rapi banget catatannya!", "Pipiku makin gembul!"],
+  party: ["Yeay, kecatet!", "Nyam! Satu ikan lagi.", "Rapi banget catatannya!", "Pipiku makin gembul!"],
   eat: ["Nyam nyam nyam..."],
-  love: ["Hehe, enak dielus...", "Lagi dong!", "Aku sayang kamu!"],
+  love: ["Purrr... enak dielus...", "Lagi dong!", "Aku sayang kamu!"],
   dizzy: ["Pusiiing... udahan dong!", "Dunia muter-muter..."],
 };
 
@@ -185,7 +185,7 @@ export function Mascot({
         say(text, 2600);
         return;
       }
-      // Kuaci jatuh → nyam → pesta
+      // Ikan jatuh → nyam → pesta
       flashMood("eat", 950, () => {
         flashMood("party", 2400);
         burst("coin", 4);
@@ -335,7 +335,7 @@ export function Mascot({
               onPointerLeave: stopPet,
               onPointerCancel: stopPet,
               onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-              "aria-label": "Cimol si hamster — tap buat ngobrol, tekan lama buat ngelus",
+              "aria-label": "Cemong si kucing — tap buat ngobrol, tekan lama buat ngelus",
             }
           : { "aria-hidden": true })}
         className={cn(
@@ -343,7 +343,7 @@ export function Mascot({
           interactive && "cursor-pointer focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-ring"
         )}
       >
-        <Hamster mood={effectiveMood} theme={theme} fullness={fullness} />
+        <Cat mood={effectiveMood} theme={theme} fullness={fullness} />
       </Tag>
 
       {/* Partikel */}

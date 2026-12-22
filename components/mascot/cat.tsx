@@ -2,13 +2,14 @@ import type { ThemeId } from "@/lib/theme/themes";
 import type { MascotMood } from "./mascot";
 
 /**
- * Gambar "Cimol" si hamster — SVG murni, tanpa state. Semua gerakan ada di
+ * Gambar "Cemong" si kucing belang tiga — SVG murni, tanpa state. Semua gerakan ada di
  * globals.css (kelas m-*), semua warna dari CSS var (--mascot-*).
  */
 
 const INK = "var(--mascot-ink)";
 const BODY = "var(--mascot-body)";
 const SHADE = "var(--mascot-shade)";
+const PATCH = "var(--mascot-patch)";
 const CREAM = "var(--mascot-rim)";
 const BLUSH = "var(--mascot-cheek)";
 const SW = 2.6;
@@ -20,12 +21,12 @@ const BODY_PATH =
 function Cheek({ side, puff, fill }: { side: "l" | "r"; puff: number; fill: string }) {
   return (
     <g className="m-puff" style={{ transform: `scale(${puff})` }}>
-      <circle className={`m-cheek m-cheek-${side}`} cx={side === "l" ? 34 : 86} cy="74" r="12.5" fill={fill} />
+      <circle className={`m-cheek m-cheek-${side}`} cx={side === "l" ? 33 : 87} cy="75" r="11" fill={fill} />
     </g>
   );
 }
 
-export function Hamster({ mood, theme, fullness }: { mood: MascotMood; theme: ThemeId; fullness: number }) {
+export function Cat({ mood, theme, fullness }: { mood: MascotMood; theme: ThemeId; fullness: number }) {
   const puff = 1 + Math.min(3, Math.max(0, fullness)) * 0.09;
 
   return (
@@ -35,19 +36,23 @@ export function Hamster({ mood, theme, fullness }: { mood: MascotMood; theme: Th
       <g className="m-body">
         <g className="m-lean">
           <g className="m-flip">
-            {/* buntut & kaki */}
-            <circle className="m-tail" cx="100" cy="97" r="5" fill={CREAM} stroke={INK} strokeWidth={SW} />
-            <ellipse cx="45" cy="107" rx="9" ry="5" fill={BLUSH} stroke={INK} strokeWidth={SW} />
-            <ellipse cx="75" cy="107" rx="9" ry="5" fill={BLUSH} stroke={INK} strokeWidth={SW} />
+            {/* buntut panjang, ujungnya item */}
+            <g className="m-tail" fill="none" strokeLinecap="round">
+              <path d="M91 101 C109 103 114 90 108 80 C105 74 109 67 114 67" stroke={INK} strokeWidth="13" />
+              <path d="M91 101 C109 103 114 90 108 80 C105 74 109 67 114 67" stroke={SHADE} strokeWidth="8" />
+              <path d="M107.6 77 C106 72 109.5 67 114 67" stroke={PATCH} strokeWidth="8" />
+            </g>
+            <ellipse cx="45" cy="107" rx="9" ry="5" fill={BODY} stroke={INK} strokeWidth={SW} />
+            <ellipse cx="75" cy="107" rx="9" ry="5" fill={BODY} stroke={INK} strokeWidth={SW} />
 
             {/* kuping */}
             <g className="m-ear-l">
-              <circle cx="35" cy="39" r="10" fill={BODY} stroke={INK} strokeWidth={SW} />
-              <circle cx="35.5" cy="39.5" r="5.2" fill={BLUSH} />
+              <path d="M28 54 L29 23 Q30 18 35 21 L56 36Z" fill={SHADE} stroke={INK} strokeWidth={SW} strokeLinejoin="round" />
+              <path d="M33.5 43 L33.8 28.5 L44.5 36Z" fill={BLUSH} stroke={BLUSH} strokeWidth="2" strokeLinejoin="round" />
             </g>
             <g className="m-ear-r">
-              <circle cx="85" cy="39" r="10" fill={BODY} stroke={INK} strokeWidth={SW} />
-              <circle cx="84.5" cy="39.5" r="5.2" fill={BLUSH} />
+              <path d="M92 54 L91 23 Q90 18 85 21 L64 36Z" fill={PATCH} stroke={INK} strokeWidth={SW} strokeLinejoin="round" />
+              <path d="M86.5 43 L86.2 28.5 L75.5 36Z" fill={BLUSH} stroke={BLUSH} strokeWidth="2" strokeLinejoin="round" />
             </g>
 
             {/* Outline badan + pipi digambar duluan biar siluetnya nyatu */}
@@ -57,11 +62,12 @@ export function Hamster({ mood, theme, fullness }: { mood: MascotMood; theme: Th
               <Cheek side="r" puff={puff} fill={INK} />
             </g>
             <path d={BODY_PATH} fill={BODY} />
-            <path d="M60 31 Q52 40 60 52 Q68 40 60 31Z" fill={SHADE} />
+            {/* belang — sisi luarnya persis ngikutin garis badan */}
+            <path d="M27 60 C29 43 40 31 60 31 Q59 45 48 48 Q35 50 27 60Z" fill={SHADE} />
+            <path d="M93 60 C91 43 80 31 60 31 Q63 45 73 48 Q86 50 93 60Z" fill={PATCH} />
             <ellipse cx="60" cy="96" rx="25" ry="11.5" fill={CREAM} />
-            <Cheek side="l" puff={puff} fill={CREAM} />
-            <Cheek side="r" puff={puff} fill={CREAM} />
-            <ellipse cx="60" cy="74" rx="21" ry="11" fill={CREAM} />
+            <Cheek side="l" puff={puff} fill={BODY} />
+            <Cheek side="r" puff={puff} fill={BODY} />
             <ellipse cx="34" cy="72" rx="5.4" ry="3.4" fill={BLUSH} opacity="0.8" />
             <ellipse cx="86" cy="72" rx="5.4" ry="3.4" fill={BLUSH} opacity="0.8" />
 
@@ -82,8 +88,8 @@ export function Hamster({ mood, theme, fullness }: { mood: MascotMood; theme: Th
       </g>
 
       {mood === "eat" && (
-        <g className="m-seed-drop">
-          <Seed x={60} y={68} />
+        <g className="m-food-drop">
+          <Fish x={60} y={70} />
         </g>
       )}
 
@@ -97,11 +103,13 @@ export function Hamster({ mood, theme, fullness }: { mood: MascotMood; theme: Th
   );
 }
 
-function Seed({ x, y }: { x: number; y: number }) {
+function Fish({ x, y }: { x: number; y: number }) {
   return (
-    <g transform={`translate(${x} ${y})`}>
-      <path d="M0 -9 C6 -3 6 7 0 8 C-6 7 -6 -3 0 -9Z" fill="#4a4038" stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
-      <path d="M-1.8 -2 Q-3 2 -1.8 5.4 M1.8 -2 Q3 2 1.8 5.4" fill="none" stroke="#f4ead8" strokeWidth="1.3" strokeLinecap="round" />
+    <g transform={`translate(${x} ${y}) rotate(-12) scale(1.35)`} stroke={INK} strokeWidth="1.8" strokeLinejoin="round">
+      <path d="M6 0 L14 -6 Q12 0 14 6Z" fill="var(--mascot-fish)" />
+      <path d="M-11 0 Q-3 -9 8 0 Q-3 9 -11 0Z" fill="var(--mascot-fish)" />
+      <circle cx="-5.4" cy="-1" r="1.2" fill={INK} stroke="none" />
+      <path d="M0 -3 Q2 0 0 3" fill="none" strokeWidth="1.3" strokeLinecap="round" />
     </g>
   );
 }
@@ -115,7 +123,7 @@ function HeldItem({ mood }: { mood: MascotMood }) {
       </g>
     );
   }
-  if (mood === "calm") return <Seed x={60} y={91} />;
+  if (mood === "calm") return <Fish x={59} y={90} />;
   if (mood === "hungry") {
     // mangkok kosong
     return (
@@ -208,7 +216,6 @@ function Mouth({ mood }: { mood: MascotMood }) {
         <g>
           <path d="M54 72 Q60 74.5 66 72 Q65.5 81.5 60 81.5 Q54.5 81.5 54 72Z" fill={INK} {...line} />
           <path d="M56.6 79 Q60 75.6 63.4 79 Q60 82 56.6 79Z" fill={BLUSH} />
-          <rect x="57.4" y="73" width="5.2" height="3.4" rx="1" fill="#fff" />
         </g>
       );
     case "worried":
@@ -220,10 +227,7 @@ function Mouth({ mood }: { mood: MascotMood }) {
       return <ellipse cx="60" cy="76" rx="3" ry={mood === "dizzy" ? 4 : 2.6} fill={INK} />;
     default:
       return (
-        <g>
-          <rect x="57.6" y="73" width="4.8" height="4.6" rx="1.2" fill="#fff" stroke={INK} strokeWidth="1.4" />
-          <path d="M53 72.5 Q56.5 77 60 72.5 Q63.5 77 67 72.5" fill="none" {...line} />
-        </g>
+        <path d="M53 72.5 Q56.5 77 60 72.5 Q63.5 77 67 72.5" fill="none" {...line} />
       );
   }
 }

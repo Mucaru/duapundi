@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import { MASCOT_EVENT, Mascot, type CheerDetail } from "./mascot";
 
 /**
- * Cimol nongol dari balik nav bawah tiap transaksi kesimpen, khusus kalau
+ * Cemong nongol dari balik nav bawah tiap transaksi kesimpen, khusus kalau
  * maskot utama di Beranda lagi gak keliatan (tab lain / udah ke-scroll) —
  * biar nyatet dari mana pun tetap ada yang nyemangatin.
  */

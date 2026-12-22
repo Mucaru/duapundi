@@ -40,10 +40,12 @@
   --overlay: rgba(12, 20, 17, 0.45);
   --shadow-color: 30 40 35;
 
-  /* Maskot "Cimol" si hamster */
-  --mascot-body: #f2b26b;
-  --mascot-shade: #cf8440;
-  --mascot-rim: #fff3df;
+  /* Maskot "Cemong" si kucing */
+  --mascot-body: #fffaf0;
+  --mascot-shade: #f09a4a;
+  --mascot-patch: #6b5648;
+  --mascot-rim: #fbe9d0;
+  --mascot-fish: #7fb8dc;
   --mascot-coin: #f6c955;
   --mascot-zzz: var(--ink-muted);
   --mascot-ink: #2a2118;
@@ -203,9 +205,9 @@ body {
   --nav-bg: rgba(24, 32, 29, 0.82);
   --overlay: rgba(0, 0, 0, 0.6);
   --shadow-color: 0 0 0;
-  --mascot-body: #e8a862;
-  --mascot-shade: #bf7838;
-  --mascot-rim: #fbecd4;
+  --mascot-body: #f7efe2;
+  --mascot-shade: #e58f43;
+  --mascot-rim: #f0dcc0;
   --mascot-ink: #1d1710;
   --mascot-cheek: #e98877;
   --mascot-acc: #5b6bd6;
@@ -287,9 +289,10 @@ body {
   --hero-bg: #c94f7c;
   --nav-bg: rgba(255, 255, 255, 0.86);
   --shadow-color: 120 40 70;
-  --mascot-body: #ffd3e1;
-  --mascot-shade: #f1a7c0;
-  --mascot-rim: #fff4f8;
+  --mascot-body: #fff6f9;
+  --mascot-shade: #ffa9c4;
+  --mascot-patch: #b06a86;
+  --mascot-rim: #ffe1eb;
   --mascot-cheek: #ff7fa3;
   --mascot-acc: #e0457a;
   --mascot-acc-2: #ff9dbd;
@@ -400,7 +403,7 @@ body {
 }
 
 /* =========================================================
-   MASKOT "CIMOL" — hamster: idle, reaksi tap, makan kuaci
+   MASKOT "CEMONG" — kucing: idle, reaksi tap, makan ikan
    Cuma transform & opacity (murah, gak bikin layout ulang).
    ========================================================= */
 .mascot svg {
@@ -447,8 +450,8 @@ body {
   80%, 90% { transform: translateY(0.4px) scale(0.96); }
 }
 @keyframes m-tail {
-  0%, 100% { transform: translateX(0); }
-  50% { transform: translateX(2px); }
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(11deg); }
 }
 @keyframes m-chew {
   0%, 100% { transform: scale(1); }
@@ -464,7 +467,7 @@ body {
   15%, 45%, 75% { transform: translateY(-5px); }
   30%, 60%, 90% { transform: translateY(-2px); }
 }
-@keyframes m-seed-drop {
+@keyframes m-food-drop {
   0% { opacity: 0; transform: translateY(-62px) rotate(-30deg); }
   12% { opacity: 1; }
   40% { opacity: 1; transform: translateY(0) rotate(8deg); }
@@ -561,7 +564,8 @@ body {
   animation: m-sniff 3.6s ease-in-out infinite;
 }
 .mascot .m-tail {
-  animation: m-tail 0.9s ease-in-out infinite;
+  transform-origin: 0% 100%;
+  animation: m-tail 2.2s ease-in-out infinite;
 }
 .mascot[data-mood="eat"] .m-cheek,
 .mascot.is-nibble .m-cheek {
@@ -578,10 +582,10 @@ body {
 .mascot.is-scratch .m-arm-l {
   animation: m-scratch 1.05s ease-in-out;
 }
-.mascot .m-seed-drop {
+.mascot .m-food-drop {
   transform-box: fill-box;
   transform-origin: center;
-  animation: m-seed-drop 950ms ease-in both;
+  animation: m-food-drop 950ms ease-in both;
 }
 .mascot[data-mood="party"] .m-arm-r,
 .mascot.is-wave .m-arm-r {

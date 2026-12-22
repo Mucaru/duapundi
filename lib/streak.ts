@@ -1,7 +1,7 @@
 import { db } from "@/lib/db/schema";
 import { localISODate, shiftDays } from "@/lib/utils";
 
-/** Target streak — tiap nyampe salah satu ini, Cimol ngerayain. */
+/** Target streak — tiap nyampe salah satu ini, Cemong ngerayain. */
 export const MILESTONES = [3, 7, 14, 30, 60, 100, 200, 365];
 
 export interface StreakInfo {
@@ -50,5 +50,5 @@ export function streakCheerLine(info: StreakInfo, added: number): string | undef
   if (!firstToday) return undefined;
   if (MILESTONES.includes(info.days)) return `${info.days} HARI BERUNTUN! Kamu keren banget!`;
   if (info.days >= 2) return `Hari ke-${info.days} beruntun. Lanjut besok ya!`;
-  return "Kuaci pertama hari ini. Nyam!";
+  return "Ikan pertama hari ini. Nyam!";
 }

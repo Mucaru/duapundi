@@ -228,7 +228,7 @@ export function StatsView(props: StatsViewProps) {
                 className="tap-feedback flex w-full items-center gap-3 rounded-2xl border border-dashed border-border px-4 py-4 text-left"
               >
                 <PiggyBank className="h-5 w-5 text-primary" />
-                <span className="text-sm text-ink-muted">Belum ada budget. Pasang batas per kategori biar Cimol bisa ngingetin.</span>
+                <span className="text-sm text-ink-muted">Belum ada budget. Pasang batas per kategori biar Cemong bisa ngingetin.</span>
               </button>
             ) : (
               <ul className="space-y-3.5 px-1">

@@ -71,7 +71,7 @@ export function ProfileView({
       <PageHeader title="Akun" right={<SyncStatusBadge householdId={householdId} />} />
 
       <section className="theme-card-shell shadow-lift relative flex items-center gap-4 overflow-hidden rounded-[2rem] p-5 sm:p-6">
-        <Mascot className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" mood="happy" bubble="right" lines={[`Hai ${userName}!`, "Aku Cimol, penjaga dompet kalian.", "Ganti tema, aku ikut ganti baju lho."]} />
+        <Mascot className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" mood="happy" bubble="right" lines={[`Hai ${userName}!`, "Aku Cemong, penjaga dompet kalian.", "Ganti tema, aku ikut ganti baju lho."]} />
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-hero-ink/65">Household</p>
           <p className="truncate font-display text-2xl font-semibold leading-tight">{householdName}</p>

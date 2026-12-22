@@ -14,14 +14,14 @@ export function StreakCard({ streak, onAdd }: { streak: StreakInfo | undefined; 
   const fed = todayCount > 0;
   const left = nextMilestone ? nextMilestone - days : 0;
 
-  const title = fed ? "Cimol kenyang hari ini" : "Cimol belum makan";
+  const title = fed ? "Cemong kenyang hari ini" : "Cemong belum makan";
   const hint = fed
     ? nextMilestone
       ? `${todayCount} catatan · ${left} hari lagi ke ${nextMilestone} hari beruntun`
       : `${todayCount} catatan hari ini`
     : days > 0
       ? `Catat satu biar ${days} hari beruntunmu lanjut`
-      : "Satu catatan, satu kuaci buat dia";
+      : "Satu catatan, satu ikan buat dia";
 
   return (
     <section aria-label="Kebiasaan nyatet" className="theme-surface rounded-[1.75rem] border border-border bg-surface p-4 sm:p-5">

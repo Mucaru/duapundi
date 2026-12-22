@@ -102,7 +102,7 @@ export function BulkAddSheet({
     reset();
     onOpenChange(false);
     const line = streakCheerLine(await loadStreak(householdId), date === localISODate() ? n : 0);
-    cheerMascot({ line: line ?? `${n} kuaci sekaligus! Pipiku penuh!` });
+    cheerMascot({ line: line ?? `${n} ikan sekaligus! Pipiku penuh!` });
   }
 
   return (
