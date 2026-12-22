@@ -38,7 +38,7 @@ export function OnboardingForm() {
   return (
     <div className="w-full max-w-sm space-y-4">
       <div className="flex flex-col items-center text-center">
-        <Mascot className="mb-3 h-24 w-24" mood="happy" bubble="right" greet="Hai! Aku Koin 👋" lines={["Bikin household dulu yuk.", "Nanti pasanganmu tinggal join pakai kode."]} />
+        <Mascot className="mb-3 h-24 w-24" mood="happy" bubble="right" greet="Hai! Aku Cimol!" lines={["Bikin household dulu yuk.", "Nanti pasanganmu tinggal join pakai kode."]} />
         <p className="font-display text-[1.75rem] font-semibold text-ink">
           Satu langkah lagi
         </p>

@@ -40,10 +40,12 @@
   --overlay: rgba(12, 20, 17, 0.45);
   --shadow-color: 30 40 35;
 
-  /* Maskot "Koin" */
-  --mascot-body: #f6c955;
-  --mascot-shade: #e0a93a;
-  --mascot-rim: #fbe08f;
+  /* Maskot "Cimol" si hamster */
+  --mascot-body: #f2b26b;
+  --mascot-shade: #cf8440;
+  --mascot-rim: #fff3df;
+  --mascot-coin: #f6c955;
+  --mascot-zzz: var(--ink-muted);
   --mascot-ink: #2a2118;
   --mascot-cheek: #f3998a;
   --mascot-acc: #3e9a6e;
@@ -201,9 +203,9 @@ body {
   --nav-bg: rgba(24, 32, 29, 0.82);
   --overlay: rgba(0, 0, 0, 0.6);
   --shadow-color: 0 0 0;
-  --mascot-body: #f0c25a;
-  --mascot-shade: #c9962f;
-  --mascot-rim: #f7d98a;
+  --mascot-body: #e8a862;
+  --mascot-shade: #bf7838;
+  --mascot-rim: #fbecd4;
   --mascot-ink: #1d1710;
   --mascot-cheek: #e98877;
   --mascot-acc: #5b6bd6;
@@ -287,7 +289,7 @@ body {
   --shadow-color: 120 40 70;
   --mascot-body: #ffd3e1;
   --mascot-shade: #f1a7c0;
-  --mascot-rim: #ffe7ef;
+  --mascot-rim: #fff4f8;
   --mascot-cheek: #ff7fa3;
   --mascot-acc: #e0457a;
   --mascot-acc-2: #ff9dbd;
@@ -398,7 +400,8 @@ body {
 }
 
 /* =========================================================
-   MASKOT "KOIN" — idle bobbing, kedip, reaksi tap
+   MASKOT "CIMOL" — hamster: idle, reaksi tap, makan kuaci
+   Cuma transform & opacity (murah, gak bikin layout ulang).
    ========================================================= */
 .mascot svg {
   overflow: visible;
@@ -408,8 +411,73 @@ body {
 .mascot .m-arm-l,
 .mascot .m-arm-r,
 .mascot .m-shadow,
+.mascot .m-ear-l,
+.mascot .m-ear-r,
+.mascot .m-puff,
+.mascot .m-cheek,
+.mascot .m-nose,
+.mascot .m-tail,
 .mascot .m-acc {
   transform-box: fill-box;
+  transform-origin: center;
+}
+.mascot button {
+  -webkit-touch-callout: none;
+}
+.mascot .m-look {
+  transform: translate(var(--ex, 0px), var(--ey, 0px));
+  transition: transform 160ms ease-out;
+}
+.mascot .m-lean {
+  transform: rotate(var(--lean, 0deg));
+  transform-origin: 60px 108px;
+  transition: transform 260ms ease-out;
+}
+.mascot .m-puff {
+  transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+@keyframes m-ear {
+  0%, 86%, 94%, 100% { transform: rotate(0deg); }
+  90% { transform: rotate(-14deg); }
+  97% { transform: rotate(9deg); }
+}
+@keyframes m-sniff {
+  0%, 70%, 100% { transform: translateY(0) scale(1); }
+  75%, 85% { transform: translateY(-0.8px) scale(1.12); }
+  80%, 90% { transform: translateY(0.4px) scale(0.96); }
+}
+@keyframes m-tail {
+  0%, 100% { transform: translateX(0); }
+  50% { transform: translateX(2px); }
+}
+@keyframes m-chew {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.16, 1.1); }
+}
+@keyframes m-scratch {
+  0%, 100% { transform: translate(0, 0); }
+  20%, 40%, 60%, 80% { transform: translate(-16px, -38px) rotate(-14deg); }
+  30%, 50%, 70% { transform: translate(-13px, -34px) rotate(10deg); }
+}
+@keyframes m-nibble {
+  0%, 100% { transform: translateY(0); }
+  15%, 45%, 75% { transform: translateY(-5px); }
+  30%, 60%, 90% { transform: translateY(-2px); }
+}
+@keyframes m-seed-drop {
+  0% { opacity: 0; transform: translateY(-62px) rotate(-30deg); }
+  12% { opacity: 1; }
+  40% { opacity: 1; transform: translateY(0) rotate(8deg); }
+  48%, 100% { opacity: 0; transform: translateY(6px) scale(0.3); }
+}
+@keyframes m-purr {
+  0%, 100% { transform: rotate(-3deg) scale(1.03, 0.97); }
+  50% { transform: rotate(3deg) scale(1.03, 0.97); }
+}
+@keyframes m-peek {
+  0% { transform: translateY(110%); }
+  14%, 84% { transform: translateY(0); }
+  100% { transform: translateY(110%); }
 }
 @keyframes m-bob {
   0%, 100% { transform: translateY(0) scale(1, 1); }
@@ -424,9 +492,9 @@ body {
   95% { transform: scaleY(0.08); }
 }
 @keyframes m-wave {
-  0%, 100% { transform: rotate(0deg); }
-  25% { transform: rotate(-28deg); }
-  75% { transform: rotate(10deg); }
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  20%, 60% { transform: translate(25px, -20px) rotate(-22deg); }
+  40%, 80% { transform: translate(28px, -14px) rotate(18deg); }
 }
 @keyframes m-jump {
   0% { transform: translateY(0) scale(1, 1); }
@@ -481,18 +549,49 @@ body {
 .mascot .m-eye-r {
   animation-delay: 0.04s;
 }
-.mascot .m-arm-l {
-  transform-origin: 90% 30%;
+.mascot .m-ear-l,
+.mascot .m-ear-r {
+  transform-origin: 50% 90%;
+  animation: m-ear 5.4s ease-in-out infinite;
 }
-.mascot .m-arm-r {
-  transform-origin: 10% 30%;
+.mascot .m-ear-r {
+  animation-delay: -2.3s;
+}
+.mascot .m-nose {
+  animation: m-sniff 3.6s ease-in-out infinite;
+}
+.mascot .m-tail {
+  animation: m-tail 0.9s ease-in-out infinite;
+}
+.mascot[data-mood="eat"] .m-cheek,
+.mascot.is-nibble .m-cheek {
+  animation: m-chew 260ms ease-in-out infinite;
+}
+.mascot[data-mood="eat"] .m-cheek-r,
+.mascot.is-nibble .m-cheek-r {
+  animation-delay: -130ms;
+}
+.mascot.is-nibble .m-arm-l,
+.mascot.is-nibble .m-arm-r {
+  animation: m-nibble 1.2s ease-in-out;
+}
+.mascot.is-scratch .m-arm-l {
+  animation: m-scratch 1.05s ease-in-out;
+}
+.mascot .m-seed-drop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: m-seed-drop 950ms ease-in both;
 }
 .mascot[data-mood="party"] .m-arm-r,
 .mascot.is-wave .m-arm-r {
-  animation: m-wave 0.9s ease-in-out 2;
+  animation: m-wave 1.2s ease-in-out;
 }
 .mascot[data-mood="party"] .m-body {
   animation: m-jump 1.2s cubic-bezier(0.3, 0.7, 0.3, 1) infinite;
+}
+.mascot[data-mood="love"] .m-body {
+  animation: m-purr 0.5s ease-in-out infinite;
 }
 .mascot.is-jump .m-body {
   animation: m-jump 700ms cubic-bezier(0.3, 0.7, 0.3, 1);
@@ -519,6 +618,13 @@ body {
 /* Preview (picker tema) — diem aja, hemat CPU */
 .mascot.is-still * {
   animation: none !important;
+}
+/* Di luar layar → pause, hemat baterai */
+.mascot[data-paused] * {
+  animation-play-state: paused !important;
+}
+.mascot-peek {
+  animation: m-peek 4.2s cubic-bezier(0.34, 1.3, 0.64, 1) both;
 }
 .mascot-bubble {
   animation: m-bubble 220ms cubic-bezier(0.34, 1.56, 0.64, 1) both;

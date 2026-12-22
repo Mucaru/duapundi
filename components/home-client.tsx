@@ -21,6 +21,7 @@ import { HistoryView } from "@/components/views/history-view";
 import { StatsView } from "@/components/views/stats-view";
 import { ProfileView } from "@/components/views/profile-view";
 import { Mascot } from "@/components/mascot/mascot";
+import { MascotPeek } from "@/components/mascot/mascot-peek";
 import { greetingForHour } from "@/lib/utils";
 
 interface HomeClientProps {
@@ -126,6 +127,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
                 onOpenBudget={() => setBudgetSheetOpen(true)}
                 onGoHistory={() => goTab("history")}
                 onGoStats={() => goTab("stats")}
+                onAdd={() => setAddOpen(true)}
               />
             )}
             {tab === "history" && (
@@ -172,6 +174,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
         </div>
       </main>
 
+      <MascotPeek onHome={tab === "home"} />
       <BottomNav tab={tab} onTabChange={goTab} onAdd={() => setAddOpen(true)} />
 
       {userId && (

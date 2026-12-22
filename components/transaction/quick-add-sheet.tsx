@@ -9,6 +9,7 @@ import { Numpad } from "./numpad";
 import { CategoryGrid, DatePills, TypeToggle, sortCategories } from "./form-parts";
 import { createTransactionLocal } from "@/lib/db/transactions";
 import { localISODate } from "@/lib/utils";
+import { loadStreak, streakCheerLine } from "@/lib/streak";
 import { cheerMascot } from "@/components/mascot/mascot";
 
 interface QuickAddSheetProps {
@@ -65,7 +66,8 @@ export function QuickAddSheet({
     setSaving(false);
     reset();
     onOpenChange(false);
-    cheerMascot({ mood: "party", line: type === "income" ? "Asik, ada pemasukan!" : undefined });
+    const line = streakCheerLine(await loadStreak(householdId), date === localISODate() ? 1 : 0);
+    cheerMascot({ line: line ?? (type === "income" ? "Asik, ada pemasukan!" : undefined) });
   }
 
   return (

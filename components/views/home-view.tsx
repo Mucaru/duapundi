@@ -5,6 +5,8 @@ import { ArrowRight } from "lucide-react";
 import { listTransactions } from "@/lib/db/transactions";
 import type { Category, Transaction, Wallet } from "@/types";
 import { formatIDR, formatIDRShort, localISODate, parseLocalDate } from "@/lib/utils";
+import { StreakCard } from "@/components/summary/streak-card";
+import { useStreak } from "@/hooks/use-streak";
 import { BalanceCard } from "@/components/summary/balance-card";
 import { BudgetWarningBanner } from "@/components/budget/budget-warning-banner";
 import { TransactionList } from "@/components/transaction/transaction-list";
@@ -24,12 +26,14 @@ interface HomeViewProps {
   onOpenBudget: () => void;
   onGoHistory: () => void;
   onGoStats: () => void;
+  onAdd: () => void;
 }
 
 export function HomeView(props: HomeViewProps) {
   const { householdId, activeWallet, dateRange } = props;
   const walletId = activeWallet?.id ?? null;
   const tx = usePeriodTx(householdId, walletId, dateRange);
+  const streak = useStreak(householdId);
 
   return (
     <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start xl:gap-6">
@@ -41,7 +45,10 @@ export function HomeView(props: HomeViewProps) {
           dateRange={dateRange}
           onDateRangeChange={props.onDateRangeChange}
           tx={tx}
+          streak={streak}
         />
+
+        <StreakCard streak={streak} onAdd={props.onAdd} />
 
         <BudgetWarningBanner householdId={householdId} onOpenBudget={props.onOpenBudget} />
 

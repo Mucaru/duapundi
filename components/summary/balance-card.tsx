@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, Flame } from "lucide-react";
-import { db } from "@/lib/db/schema";
-import { formatIDR, cn, localISODate, shiftDays } from "@/lib/utils";
+import { ArrowDownLeft, ArrowUpRight, ChevronDown } from "lucide-react";
+import type { StreakInfo } from "@/lib/streak";
+import { formatIDR, cn } from "@/lib/utils";
 import { Mascot, type MascotMood } from "@/components/mascot/mascot";
 import { useBudgetStatus } from "@/hooks/use-budget-alerts";
 import { DATE_RANGE_LABELS, type DateRangeFilter } from "@/components/transaction/transaction-filters";
@@ -19,6 +18,7 @@ interface BalanceCardProps {
   /** Transaksi periode aktif — di-query SEKALI di parent, dibagi ke
    *  beberapa kartu (hemat live query). */
   tx: Transaction[] | undefined;
+  streak: StreakInfo | undefined;
 }
 
 export function BalanceCard({
@@ -28,6 +28,7 @@ export function BalanceCard({
   dateRange,
   onDateRangeChange,
   tx: filteredTx,
+  streak,
 }: BalanceCardProps) {
   const [showBreakdown, setShowBreakdown] = useState(false);
   const budgets = useBudgetStatus(householdId);
@@ -44,45 +45,27 @@ export function BalanceCard({
     }))
     .sort((a, b) => b.total - a.total);
 
-  // Streak SENGAJA gak ikut filter — rekor pencatatan harian absolut.
-  const since = shiftDays(localISODate(), -60);
-  const recentDates = useLiveQuery(
-    async () => {
-      const rows = await db.transactions
-        .where("household_id")
-        .equals(householdId)
-        .filter((t) => t.deleted_at === null && t.date >= since)
-        .toArray();
-      return new Set(rows.map((t) => t.date));
-    },
-    [householdId, since]
-  );
-  const streakDays = (() => {
-    if (!recentDates) return 0;
-    let cursor = localISODate();
-    // Belum nyatet hari ini gak mutusin streak — hitung dari kemarin.
-    if (!recentDates.has(cursor)) cursor = shiftDays(cursor, -1);
-    let n = 0;
-    while (recentDates.has(cursor)) {
-      n += 1;
-      cursor = shiftDays(cursor, -1);
-    }
-    return n;
-  })();
-
   const hour = new Date().getHours();
   const overBudget = (budgets ?? []).some((b) => b.pct >= 1);
+  const night = hour >= 22 || hour < 5;
+  // Laper paling prioritas: tugas utama maskot itu ngajak nyatet.
   const mood: MascotMood =
-    overBudget || (expense > income && income > 0)
-      ? "worried"
-      : hour >= 22 || hour < 5
-        ? "sleepy"
-        : balance > 0
-          ? "happy"
-          : "calm";
+    streak && streak.todayCount === 0 && !night
+      ? "hungry"
+      : overBudget || (expense > income && income > 0)
+        ? "worried"
+        : night
+          ? "sleepy"
+          : balance > 0
+            ? "happy"
+            : "calm";
 
   const lines: string[] = [];
-  if (streakDays >= 2) lines.push(`${streakDays} hari beruntun nyatet. Keren!`);
+  if (streak?.todayCount === 0) {
+    lines.push(streak.days >= 2 ? `${streak.days} hari beruntun nih, jangan putus ya!` : "Hari ini belum ada catatan. Yuk mulai!");
+  } else if (streak && streak.days >= 2) {
+    lines.push(`${streak.days} hari beruntun nyatet. Keren!`);
+  }
   if (overBudget) lines.push("Ada budget yang jebol, cek yuk.");
   if (income > 0 && usedPct < 50) lines.push(`Baru kepakai ${usedPct}% dari pemasukan. Hemat!`);
 
@@ -91,6 +74,7 @@ export function BalanceCard({
       <Mascot
         mood={mood}
         lines={lines}
+        fullness={streak?.todayCount ?? 0}
         listen
         bubble="left"
         className="absolute -top-9 right-2 z-10 h-[5.75rem] w-[5.75rem] sm:-top-11 sm:right-4 sm:h-28 sm:w-28"
@@ -141,15 +125,8 @@ export function BalanceCard({
         <Stat icon={<ArrowUpRight className="h-3.5 w-3.5" />} label="Keluar" value={expense} />
       </div>
 
-      {(streakDays >= 2 || (members.length > 1 && expense > 0)) && (
+      {members.length > 1 && expense > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hero-ink/10 pt-3">
-          {streakDays >= 2 && (
-            <span className="flex items-center gap-1 rounded-full bg-hero-ink/10 px-2.5 py-1 text-[11px] font-bold">
-              <Flame className="h-3.5 w-3.5 text-accent-warm" />
-              {streakDays} hari beruntun
-            </span>
-          )}
-          {members.length > 1 && expense > 0 && (
             <button
               type="button"
               onClick={() => setShowBreakdown((v) => !v)}
@@ -159,7 +136,6 @@ export function BalanceCard({
               Per orang
               <ChevronDown className={cn("h-3.5 w-3.5 transition-transform", showBreakdown && "rotate-180")} />
             </button>
-          )}
         </div>
       )}
 

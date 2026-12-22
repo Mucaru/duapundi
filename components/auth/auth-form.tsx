@@ -31,7 +31,7 @@ export function AuthForm() {
     <section className="theme-card-shell relative hidden flex-col justify-between overflow-hidden p-12 lg:flex">
       <p className="font-display text-xl font-semibold">Money Tracker</p>
       <div className="max-w-md">
-        <Mascot className="mb-8 h-44 w-44" mood="happy" bubble="right" greet="Hai! Aku Koin. Tap aku deh!" />
+        <Mascot className="mb-8 h-44 w-44" mood="happy" bubble="right" greet="Hai! Aku Cimol. Tap aku deh!" />
         <h1 className="font-display text-5xl font-semibold leading-[1.05] tracking-tight">
           Uang berdua,
           <br />
@@ -47,7 +47,7 @@ export function AuthForm() {
     <div className="flex items-center justify-center px-6 py-12">
     <div className="w-full max-w-sm">
       <div className="mb-8 flex flex-col items-center text-center lg:items-start lg:text-left">
-        <Mascot className="mb-3 h-24 w-24 lg:hidden" mood="happy" bubble="right" greet="Hai! Aku Koin 👋" />
+        <Mascot className="mb-3 h-24 w-24 lg:hidden" mood="happy" bubble="right" greet="Hai! Aku Cimol!" />
         <p className="font-display text-[2rem] font-semibold leading-tight text-ink">
           {mode === "signin" ? "Selamat datang lagi" : "Mulai nyatet bareng"}
         </p>

@@ -9,6 +9,7 @@ import { CategoryGrid, DatePills, TypeToggle, sortCategories } from "./form-part
 import { createTransactionLocal } from "@/lib/db/transactions";
 import type { Category, TransactionType, Wallet } from "@/types";
 import { cn, formatIDR, localISODate } from "@/lib/utils";
+import { loadStreak, streakCheerLine } from "@/lib/streak";
 import { cheerMascot } from "@/components/mascot/mascot";
 
 interface QueuedItem {
@@ -100,7 +101,8 @@ export function BulkAddSheet({
     setSaving(false);
     reset();
     onOpenChange(false);
-    cheerMascot({ mood: "party", line: `${n} transaksi kecatet sekaligus!` });
+    const line = streakCheerLine(await loadStreak(householdId), date === localISODate() ? n : 0);
+    cheerMascot({ line: line ?? `${n} kuaci sekaligus! Pipiku penuh!` });
   }
 
   return (

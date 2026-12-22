@@ -208,7 +208,14 @@ Sebelum coding sama sekali, disepakati dulu:
 - **Akun**: pengaturan jadi halaman (bukan menu sheet), pemilih tema pakai preview ASLI tiap tema.
 - **Form transaksi**: grid kategori (bukan scroll samping), pilih tanggal (Hari ini / Kemarin / lainnya), numpad berwarna sesuai tipe.
 
-**Bug tema yang di-fix:**
+### 🐹 Maskot baru: Cimol si hamster (ganti Koin)
+- **Konsep**: satu catatan = satu kuaci. Belum nyatet hari ini → Cimol laper (bawa mangkok kosong); tiap nyimpen → kuaci jatuh, dikunyah, pesta. Pipinya makin gembul sesuai jumlah catatan hari itu.
+- **Hidup**: napas, kedip, kuping & hidung gerak, badan condong ke arah jari/kursor, sesekali garuk/ngunyah/dadah sendiri. Tap = ngobrol, tekan-tahan = dielus, tap beruntun = pusing.
+- **Kartu streak** di Beranda (`streak-card.tsx`): 7 hari terakhir, target berikutnya (3/7/14/30/…), tombol Catat kalau hari ini kosong. Logika di `lib/streak.ts`.
+- **MascotPeek**: nyatet dari tab lain / pas halaman ke-scroll → Cimol nongol dari balik nav.
+- **Tetap ringan**: SVG + CSS (transform/opacity), tanpa library/gambar baru, animasi di-pause kalau di luar layar, hormat `prefers-reduced-motion`.
+
+**Bug tema yang di-fix (v2):**
 - 🐛 Font Fraunces/Jakarta ke-hapus dari layout → semua judul jatuh ke font sistem. Dipasang lagi via `next/font`.
 - 🐛 Tiap komponen punya state tema sendiri → maskot di kartu gak ikut ganti pas tema dipilih. Sekarang 1 store (`useSyncExternalStore`), sinkron juga antar-tab.
 - 🐛 Flash tema Klasik sebelum tema pilihan ke-apply, dan halaman login/PIN gak pernah kena tema. Fixed pakai boot script blocking di `<head>`.

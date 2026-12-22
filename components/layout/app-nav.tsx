@@ -166,7 +166,10 @@ export function SideNav({
       </nav>
 
       <div className="mt-auto flex flex-col items-center pt-8">
-        <Mascot className="h-28 w-28" bubble="top" listen lines={["Aku nongkrong di sini ya.", "Klik aku lagi dong!"]} />
+        {/* Di Beranda Cimol udah nangkring di kartu saldo — jangan dobel. */}
+        {tab !== "home" && (
+          <Mascot className="h-28 w-28" bubble="top" listen lines={["Aku nongkrong di sini ya.", "Klik aku lagi dong!"]} />
+        )}
       </div>
     </aside>
   );
