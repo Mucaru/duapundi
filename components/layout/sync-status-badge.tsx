@@ -31,7 +31,7 @@ export function SyncStatusBadge({ householdId, compact = false }: { householdId:
     tone = "text-ink-muted";
     Icon = CloudOff;
   } else if (isSyncing) {
-    label = `Sinkron ${pendingCount}...`;
+    label = pendingCount > 0 ? `Sinkron ${pendingCount}…` : "Sinkron…";
     tone = "text-accent-warm";
     Icon = RefreshCw;
   } else if (pendingCount > 0) {
@@ -40,7 +40,8 @@ export function SyncStatusBadge({ householdId, compact = false }: { householdId:
     Icon = RefreshCw;
   }
 
-  const quiet = compact && label === "Tersinkron";
+  // Di header, status rutin cukup ikon: lebarnya tetap, layout gak goyang.
+  const quiet = compact && stuckCount === 0 && isOnline;
 
   return (
     <>

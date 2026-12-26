@@ -1,3 +1,4 @@
+import { memo } from "react";
 import type { ThemeId } from "@/lib/theme/themes";
 import type { MascotMood } from "./mascot";
 
@@ -26,16 +27,15 @@ function Cheek({ side, puff, fill }: { side: "l" | "r"; puff: number; fill: stri
   );
 }
 
-export function Cat({ mood, theme, fullness }: { mood: MascotMood; theme: ThemeId; fullness: number }) {
+export const Cat = memo(function Cat({ mood, theme, fullness }: { mood: MascotMood; theme: ThemeId; fullness: number }) {
+  const blush = mood === "shy" || mood === "love" || mood === "laugh";
   const puff = 1 + Math.min(3, Math.max(0, fullness)) * 0.09;
 
   return (
     <svg viewBox="0 0 120 124" className="h-full w-full" aria-hidden="true">
-      <ellipse className="m-shadow" cx="60" cy="114" rx="30" ry="4.5" fill={INK} opacity="0.2" />
-
-      <g className="m-body">
+      <g>
         <g className="m-lean">
-          <g className="m-flip">
+          <g>
             {/* buntut panjang, ujungnya item */}
             <g className="m-tail" fill="none" strokeLinecap="round">
               <path d="M91 101 C109 103 114 90 108 80 C105 74 109 67 114 67" stroke={INK} strokeWidth="13" />
@@ -68,8 +68,8 @@ export function Cat({ mood, theme, fullness }: { mood: MascotMood; theme: ThemeI
             <ellipse cx="60" cy="96" rx="25" ry="11.5" fill={CREAM} />
             <Cheek side="l" puff={puff} fill={BODY} />
             <Cheek side="r" puff={puff} fill={BODY} />
-            <ellipse cx="34" cy="72" rx="5.4" ry="3.4" fill={BLUSH} opacity="0.8" />
-            <ellipse cx="86" cy="72" rx="5.4" ry="3.4" fill={BLUSH} opacity="0.8" />
+            <ellipse cx="34" cy="72" rx={blush ? 7.4 : 5.4} ry={blush ? 4.8 : 3.4} fill={BLUSH} opacity={blush ? 1 : 0.8} />
+            <ellipse cx="86" cy="72" rx={blush ? 7.4 : 5.4} ry={blush ? 4.8 : 3.4} fill={BLUSH} opacity={blush ? 1 : 0.8} />
 
             <Face mood={mood} />
             <HeldItem mood={mood} />
@@ -93,15 +93,9 @@ export function Cat({ mood, theme, fullness }: { mood: MascotMood; theme: ThemeI
         </g>
       )}
 
-      {mood === "sleepy" && (
-        <g fill="var(--mascot-zzz)" fontFamily="var(--font-jakarta), sans-serif" fontWeight="800">
-          <text className="m-zzz" x="98" y="34" fontSize="13">z</text>
-          <text className="m-zzz m-zzz-2" x="105" y="25" fontSize="10">z</text>
-        </g>
-      )}
     </svg>
   );
-}
+});
 
 function Fish({ x, y }: { x: number; y: number }) {
   return (
@@ -115,7 +109,7 @@ function Fish({ x, y }: { x: number; y: number }) {
 }
 
 function HeldItem({ mood }: { mood: MascotMood }) {
-  if (mood === "happy" || mood === "party") {
+  if (mood === "happy" || mood === "party" || mood === "starry" || mood === "wink") {
     return (
       <g>
         <circle cx="60" cy="91" r="8.6" fill="var(--mascot-coin)" stroke={INK} strokeWidth="2.2" />
@@ -124,6 +118,15 @@ function HeldItem({ mood }: { mood: MascotMood }) {
     );
   }
   if (mood === "calm") return <Fish x={59} y={90} />;
+  if (mood === "determined") {
+    // bendera semangat
+    return (
+      <g className="m-flag" stroke={INK} strokeLinejoin="round" strokeLinecap="round">
+        <path d="M78 94 L88 50" strokeWidth="2.6" />
+        <path d="M88 50 L112 53 L104 60 L109 68 L84.5 66Z" fill="var(--mascot-coin)" strokeWidth="2.2" />
+      </g>
+    );
+  }
   if (mood === "hungry") {
     // mangkok kosong
     return (
@@ -150,6 +153,18 @@ function Face({ mood }: { mood: MascotMood }) {
         <g stroke={INK} strokeWidth="2.2" strokeLinecap="round" fill="none">
           <path d="M40 51.5 Q44 48.5 49 49" />
           <path d="M80 51.5 Q76 48.5 71 49" />
+        </g>
+      )}
+      {mood === "determined" && (
+        <g stroke={INK} strokeWidth="2.8" strokeLinecap="round">
+          <path d="M39.5 48.5 L51 52" />
+          <path d="M80.5 48.5 L69 52" />
+        </g>
+      )}
+      {mood === "shy" && (
+        <g stroke={INK} strokeWidth="2" strokeLinecap="round" fill="none">
+          <path d="M40 50 Q45 47.5 50 49.5" />
+          <path d="M80 50 Q75 47.5 70 49.5" />
         </g>
       )}
       <Eyes mood={mood} />
@@ -184,6 +199,44 @@ function Eyes({ mood }: { mood: MascotMood }) {
           <path d="M69 62 Q74.5 54.5 80 62" />
         </g>
       );
+    case "laugh":
+      return (
+        <g {...line} strokeLinejoin="round">
+          <path d="M41 55.5 L50 60 L41 64.5" />
+          <path d="M79 55.5 L70 60 L79 64.5" />
+        </g>
+      );
+    case "surprised":
+      return (
+        <g>
+          {[45.5, 74.5].map((cx) => (
+            <g key={cx}>
+              <circle cx={cx} cy="59" r="7.6" fill="#fff" stroke={INK} strokeWidth="2.2" />
+              <circle cx={cx} cy="59" r="2.8" fill={INK} />
+            </g>
+          ))}
+        </g>
+      );
+    case "wink":
+      return (
+        <g>
+          <ellipse cx="45.5" cy="59.5" rx="5.2" ry="6" fill={INK} />
+          <circle cx="47.3" cy="57" r="2" fill="#fff" />
+          <path {...line} d="M69 61 Q74.5 55.5 80 61" />
+        </g>
+      );
+    case "starry":
+      return (
+        <g fill="var(--mascot-coin)" stroke={INK} strokeWidth="1.8" strokeLinejoin="round">
+          {[45.5, 74.5].map((cx) => (
+            <path
+              key={cx}
+              transform={`translate(${cx} 59.5)`}
+              d="M0 -8.5 L2.5 -2.8 L8.4 -2.4 L3.9 1.6 L5.2 7.4 L0 4.3 L-5.2 7.4 L-3.9 1.6 L-8.4 -2.4 L-2.5 -2.8Z"
+            />
+          ))}
+        </g>
+      );
     case "dizzy":
       return (
         <g {...line} strokeWidth={2.2}>
@@ -212,12 +265,20 @@ function Mouth({ mood }: { mood: MascotMood }) {
   switch (mood) {
     case "happy":
     case "party":
+    case "laugh":
+    case "starry":
       return (
         <g>
           <path d="M54 72 Q60 74.5 66 72 Q65.5 81.5 60 81.5 Q54.5 81.5 54 72Z" fill={INK} {...line} />
           <path d="M56.6 79 Q60 75.6 63.4 79 Q60 82 56.6 79Z" fill={BLUSH} />
         </g>
       );
+    case "surprised":
+      return <ellipse cx="60" cy="77.5" rx="3.6" ry="4.6" fill={INK} />;
+    case "determined":
+      return <path d="M53 73.5 Q60 80.5 67 73.5" fill="none" {...line} />;
+    case "shy":
+      return <path d="M55 75 Q57.5 72.8 60 75 Q62.5 77.2 65 75" fill="none" {...line} />;
     case "worried":
       return <path d="M53 77 Q56.5 72.5 60 76 Q63.5 79.5 67 75" fill="none" {...line} />;
     case "hungry":

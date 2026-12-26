@@ -19,9 +19,9 @@ export async function loadStreak(householdId: string, today = localISODate()): P
   const since = shiftDays(today, -366);
   const counts = new Map<string, number>();
   await db.transactions
-    .where("household_id")
-    .equals(householdId)
-    .filter((t) => t.deleted_at === null && t.date >= since && t.date <= today)
+    .where("date")
+    .between(since, today, true, true)
+    .filter((t) => t.household_id === householdId && t.deleted_at === null)
     .each((t) => {
       counts.set(t.date, (counts.get(t.date) ?? 0) + 1);
     });

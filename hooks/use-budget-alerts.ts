@@ -31,9 +31,9 @@ export function useBudgetStatus(householdId: string): BudgetStatus[] | undefined
         .filter((b) => b.deleted_at === null && b.month === month)
         .toArray(),
       db.transactions
-        .where("household_id")
-        .equals(householdId)
-        .filter((t) => t.deleted_at === null && t.type === "expense" && t.date >= monthStart)
+        .where("date")
+        .aboveOrEqual(monthStart)
+        .filter((t) => t.household_id === householdId && t.deleted_at === null && t.type === "expense")
         .toArray(),
       db.categories.where("household_id").equals(householdId).toArray(),
     ]);

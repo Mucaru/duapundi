@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { CloudOff } from "lucide-react";
 import { db } from "@/lib/db/schema";
-import { listTransactions } from "@/lib/db/transactions";
+import { listRecentTransactions, listTransactions } from "@/lib/db/transactions";
 import { formatIDR, localISODate, parseLocalDate, shiftDays, cn } from "@/lib/utils";
 import type { Category, Transaction, Wallet } from "@/types";
 import { CategoryBadge } from "./form-parts";
@@ -108,14 +108,16 @@ export function TransactionList({
 
   const transactions = useLiveQuery(
     () =>
-      listTransactions(householdId, {
+      limit && !dateFrom && !dateTo
+        ? listRecentTransactions(householdId, limit, { categoryId, userId: userFilter, walletId })
+        : listTransactions(householdId, {
         from: dateFrom,
         to: dateTo,
         categoryId,
         userId: userFilter,
         walletId,
       }),
-    [householdId, dateFrom, dateTo, categoryId, userFilter, walletId]
+    [householdId, dateFrom, dateTo, categoryId, userFilter, walletId, limit]
   );
 
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);

@@ -9,33 +9,34 @@ function backoffMs(retryCount: number): number {
   return Math.min(2000 * 2 ** retryCount, 120_000);
 }
 
-async function updateLocalTimestamp(
-  entity: SyncEntity,
-  id: string,
-  updatedAt: string
-): Promise<void> {
-  if (entity === "transaction") {
-    await db.transactions.update(id, { updated_at: updatedAt });
-  } else if (entity === "category") {
-    await db.categories.update(id, { updated_at: updatedAt });
-  } else if (entity === "wallet") {
-    await db.wallets.update(id, { updated_at: updatedAt });
-  } else if (entity === "budget") {
-    await db.budgets.update(id, { updated_at: updatedAt });
-  }
+const TABLES = {
+  transaction: "transactions",
+  category: "categories",
+  wallet: "wallets",
+  budget: "budgets",
+  trip: "trips",
+  trip_item: "trip_items",
+} as const;
+
+/** Tabel yang belum ada di server (migration belum dijalankan) → kapan
+ *  boleh dicoba lagi. Bukan salah datanya, jadi gak ngabisin jatah retry. */
+const missingUntil = new Map<string, number>();
+const MISSING_TABLE_RECHECK_MS = 60_000;
+
+export function isMissingTableError(err: unknown): boolean {
+  const code = (err as { code?: string } | null)?.code;
+  return code === "PGRST205" || code === "42P01";
+}
+
+async function updateLocalTimestamp(entity: SyncEntity, id: string, updatedAt: string): Promise<void> {
+  if (entity === "household") return;
+  await db.table(TABLES[entity]).update(id, { updated_at: updatedAt });
 }
 
 async function softDeleteOrphanLocal(entity: SyncEntity, id: string): Promise<void> {
+  if (entity === "household") return;
   const now = new Date().toISOString();
-  if (entity === "transaction") {
-    await db.transactions.update(id, { deleted_at: now, updated_at: now });
-  } else if (entity === "category") {
-    await db.categories.update(id, { deleted_at: now, updated_at: now });
-  } else if (entity === "wallet") {
-    await db.wallets.update(id, { deleted_at: now, updated_at: now });
-  } else if (entity === "budget") {
-    await db.budgets.update(id, { deleted_at: now, updated_at: now });
-  }
+  await db.table(TABLES[entity]).update(id, { deleted_at: now, updated_at: now });
 }
 
 /**
@@ -49,16 +50,7 @@ async function softDeleteOrphanLocal(entity: SyncEntity, id: string): Promise<vo
  */
 async function processItem(item: SyncQueueItem): Promise<boolean> {
   const supabase = createClient();
-  const table =
-    item.entity === "transaction"
-      ? "transactions"
-      : item.entity === "category"
-        ? "categories"
-        : item.entity === "wallet"
-          ? "wallets"
-          : item.entity === "budget"
-            ? "budgets"
-            : null;
+  const table = item.entity === "household" ? null : TABLES[item.entity];
 
   if (!table) {
     // household belum ditangani sync engine — di luar scope MVP saat ini.
@@ -234,6 +226,13 @@ async function processItem(item: SyncQueueItem): Promise<boolean> {
 
     return true;
   } catch (err) {
+    if (isMissingTableError(err)) {
+      missingUntil.set(item.entity, Date.now() + MISSING_TABLE_RECHECK_MS);
+      await db.sync_queue.update(item.id!, {
+        last_error: "Tabel di server belum siap. Data aman di device ini & dikirim otomatis nanti.",
+      });
+      return false;
+    }
     // JANGAN log 'err' mentah ke console di production — bisa berisi
     // payload transaksi (data keuangan). Log pesan generik saja.
     // PENTING: PostgrestError dari Supabase (yang kita `throw` di atas
@@ -253,7 +252,7 @@ async function processItem(item: SyncQueueItem): Promise<boolean> {
     if (process.env.NODE_ENV !== "production") {
       // eslint-disable-next-line no-console
       console.warn(
-        `[sync] gagal ${item.operation} transaction (id disembunyikan): ${message}`
+        `[sync] gagal ${item.operation} ${item.entity} (id disembunyikan): ${message}`
       );
     }
     await db.sync_queue.update(item.id!, {
@@ -291,13 +290,36 @@ export async function resetStuckItems(): Promise<number> {
  * manual / tunggu retry_count di-reset), tapi tetap lanjut proses item
  * lain yang belum exceed — satu transaksi "macet" gak boleh nge-block
  * semua transaksi lain yang sehat.
+ *
+ * Urutan PER ROW tetap dijaga:
+ * - Create yang belum sukses nahan semua perubahan sesudahnya buat row itu
+ *   (dan item trip nunggu trip-nya). Tanpa ini, update nyalip duluan,
+ *   server jawab "row gak ada", lalu data lokal ikut ditombstone.
+ * - Update lama yang udah disusul perubahan lebih baru dibuang: payload
+ *   selalu full row, jadi ngirim yang lama telat = nimpa data baru.
  */
 export async function flushQueue(): Promise<{ processed: number; failed: number }> {
   const items = await db.sync_queue.orderBy("client_timestamp").toArray();
   let processed = 0;
   let failed = 0;
 
+  const keyOf = (i: SyncQueueItem) => `${i.entity}:${i.entity_id}`;
+  const latestId = new Map(items.map((i) => [keyOf(i), i.id]));
+  const waiting = new Set<string>(); // row yang create-nya belum nyampe server
+
   for (const item of items) {
+    const key = keyOf(item);
+    if (waiting.has(key)) continue;
+    if (item.operation !== "create" && latestId.get(key) !== item.id) {
+      await db.sync_queue.delete(item.id!);
+      continue;
+    }
+    const parentKey = item.entity === "trip_item" ? `trip:${item.payload.trip_id}` : null;
+    // Dianggap nunggu dulu; dicabut di bawah kalau push-nya sukses.
+    if (item.operation === "create") waiting.add(key);
+    if (parentKey && waiting.has(parentKey)) continue;
+    if ((missingUntil.get(item.entity) ?? 0) > Date.now()) continue;
+
     if (item.retry_count >= MAX_RETRY) {
       failed++;
       continue;
@@ -318,6 +340,7 @@ export async function flushQueue(): Promise<{ processed: number; failed: number 
 
     const ok = await processItem(item);
     if (ok) {
+      waiting.delete(key);
       await db.sync_queue.delete(item.id!);
       processed++;
     } else {

@@ -6,6 +6,8 @@ import type {
   Category,
   Transaction,
   Budget,
+  Trip,
+  TripItem,
   SyncQueueItem,
 } from "@/types";
 
@@ -31,6 +33,8 @@ export class MoneyTrackerDB extends Dexie {
   categories!: EntityTable<Category, "id">;
   transactions!: EntityTable<Transaction, "id">;
   budgets!: EntityTable<Budget, "id">;
+  trips!: EntityTable<Trip, "id">;
+  trip_items!: EntityTable<TripItem, "id">;
   sync_queue!: EntityTable<SyncQueueItem, "id">;
 
   constructor() {
@@ -62,6 +66,12 @@ export class MoneyTrackerDB extends Dexie {
     this.version(3).stores({
       budgets:
         "id, household_id, category_id, [household_id+deleted_at], [household_id+month+deleted_at]",
+    });
+
+    // v4: fitur Liburan (rencana trip + itinerary/checklist).
+    this.version(4).stores({
+      trips: "id, household_id",
+      trip_items: "id, household_id, trip_id",
     });
   }
 }

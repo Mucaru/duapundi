@@ -10,6 +10,7 @@ import {
   ChevronRight,
   PiggyBank,
   Check,
+  PawPrint,
   ListPlus,
 } from "lucide-react";
 import { CategoryManagerSheet } from "@/components/category/category-manager-sheet";
@@ -21,6 +22,7 @@ import { Mascot } from "@/components/mascot/mascot";
 import { signOut } from "@/actions/auth";
 import { THEMES, type ThemeId } from "@/lib/theme/themes";
 import { useTheme } from "@/hooks/use-theme";
+import { isRoamEnabled, setRoamEnabled } from "@/lib/roam";
 import { cn } from "@/lib/utils";
 import { PageHeader } from "./page-header";
 
@@ -96,6 +98,7 @@ export function ProfileView({
       </section>
 
       <ThemeSection />
+      <RoamToggle />
 
       <div className="grid gap-6 md:grid-cols-2 md:items-start">
         {groups.map((g) => (
@@ -213,6 +216,33 @@ function ThemeCard({
       </div>
       <p className="mt-2 text-sm font-bold">{name}</p>
       <p className="truncate text-[11px] text-ink-muted">{tagline}</p>
+    </button>
+  );
+}
+
+function RoamToggle() {
+  const [on, setOn] = useState(isRoamEnabled);
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => {
+        setRoamEnabled(!on);
+        setOn(!on);
+      }}
+      className="theme-surface flex w-full items-center gap-3 rounded-[1.5rem] border border-border bg-surface px-4 py-3.5 text-left lg:hidden"
+    >
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-primary">
+        <PawPrint className="h-4 w-4" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold text-ink">Cemong jalan-jalan</span>
+        <span className="block text-xs text-ink-muted">Sesekali lewat di layar buat nyemangatin</span>
+      </span>
+      <span className={cn("flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors", on ? "bg-primary" : "bg-border")}>
+        <span className={cn("h-5 w-5 rounded-full bg-surface transition-transform", on && "translate-x-5")} />
+      </span>
     </button>
   );
 }

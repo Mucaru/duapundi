@@ -1,20 +1,33 @@
 import { db } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/client";
-import {
-  mergeRemoteTransaction,
-  mergeRemoteCategory,
-  mergeRemoteWallet,
-  mergeRemoteBudget,
-} from "@/lib/sync/pull";
+import { mergeRemoteRows } from "@/lib/sync/pull";
+import { isMissingTableError } from "@/lib/sync/push";
 
 export interface IntegrityReport {
-  entity: "transaction" | "category" | "wallet" | "budget";
+  entity: "transaction" | "category" | "wallet" | "budget" | "trip" | "trip_item";
   localCount: number;
   serverCount: number;
   localOnlyPending: string[]; // ada lokal, gak ada server, TAPI masih di sync_queue — wajar, tinggal nunggu
   localOnlySuspicious: string[]; // ada lokal, gak ada server, DAN gak ada di sync_queue — mencurigakan
   serverOnlyIds: string[]; // ada di server, gak ada lokal — udah otomatis ditarik pas cek ini jalan
   match: boolean;
+}
+
+/** Supabase ngebatesin 1000 baris per request → ambil per halaman. */
+async function fetchAllIds(table: string, householdId: string) {
+  const supabase = createClient();
+  const data: { id: string; deleted_at: string | null }[] = [];
+  for (let from = 0; ; from += 1000) {
+    const page = await supabase
+      .from(table)
+      .select("id, deleted_at")
+      .eq("household_id", householdId)
+      .order("id")
+      .range(from, from + 999);
+    if (page.error) return { data, error: page.error };
+    data.push(...page.data);
+    if (page.data.length < 1000) return { data, error: null };
+  }
 }
 
 /**
@@ -49,36 +62,42 @@ export async function runIntegrityCheck(householdId: string): Promise<IntegrityR
       entity: "transaction" as const,
       table: "transactions",
       localTable: db.transactions,
-      merge: mergeRemoteTransaction as (row: unknown) => Promise<void>,
     },
     {
       entity: "category" as const,
       table: "categories",
       localTable: db.categories,
-      merge: mergeRemoteCategory as (row: unknown) => Promise<void>,
     },
     {
       entity: "wallet" as const,
       table: "wallets",
       localTable: db.wallets,
-      merge: mergeRemoteWallet as (row: unknown) => Promise<void>,
     },
     {
       entity: "budget" as const,
       table: "budgets",
       localTable: db.budgets,
-      merge: mergeRemoteBudget as (row: unknown) => Promise<void>,
+    },
+    {
+      entity: "trip" as const,
+      table: "trips",
+      localTable: db.trips,
+    },
+    {
+      entity: "trip_item" as const,
+      table: "trip_items",
+      localTable: db.trip_items,
     },
   ];
 
   for (const cfg of configs) {
     const [localRows, serverResult] = await Promise.all([
       cfg.localTable.where("household_id").equals(householdId).toArray(),
-      supabase
-        .from(cfg.table)
-        .select("id, deleted_at")
-        .eq("household_id", householdId),
+      fetchAllIds(cfg.table, householdId),
     ]);
+
+    // Tabelnya belum ada di server: gak ada yang bisa dibandingin.
+    if (isMissingTableError(serverResult.error)) continue;
 
     const localActive = new Set(
       localRows.filter((r) => r.deleted_at === null).map((r) => r.id)
@@ -97,12 +116,13 @@ export async function runIntegrityCheck(householdId: string): Promise<IntegrityR
     // Self-heal: tarik row penuh buat tiap id yang cuma ada di server,
     // merge langsung sekarang. Gak nunggu apapun.
     if (serverOnlyIds.length > 0) {
-      const { data: fullRows } = await supabase
-        .from(cfg.table)
-        .select("*")
-        .in("id", serverOnlyIds);
-      for (const row of fullRows ?? []) {
-        await cfg.merge(row);
+      // Per 100 id, biar URL request-nya gak kepanjangan.
+      for (let i = 0; i < serverOnlyIds.length; i += 100) {
+        const { data: fullRows } = await supabase
+          .from(cfg.table)
+          .select("*")
+          .in("id", serverOnlyIds.slice(i, i + 100));
+        await mergeRemoteRows(cfg.entity, fullRows ?? []);
       }
     }
 

@@ -89,12 +89,52 @@ export interface Budget {
   deleted_at: string | null;
 }
 
+export type TripCostType = "transport" | "stay" | "food" | "activity" | "shopping" | "other";
+
+export interface Trip {
+  id: string;
+  household_id: string;
+  name: string;
+  destination: string;
+  start_date: string; // YYYY-MM-DD
+  end_date: string; // YYYY-MM-DD, inklusif
+  budget_amount: number; // 0 = belum ditentuin
+  travelers: number;
+  note: string | null;
+  created_by: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface TripItem {
+  id: string;
+  household_id: string;
+  trip_id: string;
+  kind: "plan" | "packing";
+  /** 0 = hari ke-1; null = umum/persiapan. Index (bukan tanggal), jadi
+   *  geser tanggal trip gak ngerusak itinerary. */
+  day_index: number | null;
+  time: string | null; // HH:MM
+  title: string;
+  location: string | null;
+  note: string | null;
+  cost_type: TripCostType;
+  est_cost: number;
+  is_done: boolean;
+  /** Pengeluaran aslinya hidup di tabel transactions, ini cuma tautan. */
+  transaction_id: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
 /**
  * Outbox queue — cuma ada di local (Dexie), tidak ada di Supabase.
  * Ini "buku catatan perubahan" yang belum berhasil dikirim ke server.
  */
 export type SyncOperation = "create" | "update" | "delete";
-export type SyncEntity = "transaction" | "category" | "wallet" | "budget" | "household";
+export type SyncEntity = "transaction" | "category" | "wallet" | "budget" | "trip" | "trip_item" | "household";
 
 export interface SyncQueueItem {
   id?: number; // Dexie auto-increment

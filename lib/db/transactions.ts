@@ -1,5 +1,6 @@
 import { db } from "./schema";
 import type { Transaction } from "@/types";
+import { localISODate, shiftDays } from "@/lib/utils";
 
 /**
  * Semua mutation transaksi HARUS lewat fungsi-fungsi di file ini.
@@ -156,20 +157,19 @@ export interface TransactionFilterOptions {
  * divergensi logic filter di dua tempat beda.
  *
  * Murni baca dari Dexie lokal (IndexedDB) — TIDAK PERNAH nyentuh
- * network/Supabase sama sekali. Efisien karena Dexie query pakai
- * index household_id (bukan full scan), dan filter tambahan jalan di
- * memory atas hasil yang udah dipersempit itu.
+ * network/Supabase sama sekali. Kalau ada batas tanggal, pakai index
+ * `date` — "bulan ini" cuma baca transaksi bulan ini, bukan bertahun-tahun.
  */
 export async function listTransactions(
   householdId: string,
   opts?: TransactionFilterOptions
 ): Promise<Transaction[]> {
-  const items = await db.transactions
-    .where("household_id")
-    .equals(householdId)
+  const base = opts?.from
+    ? db.transactions.where("date").between(opts.from, opts.to ?? "\uffff", true, true)
+    : db.transactions.where("household_id").equals(householdId);
+  const items = await base
     .filter((t) => {
-      if (t.deleted_at !== null) return false;
-      if (opts?.from && t.date < opts.from) return false;
+      if (t.household_id !== householdId || t.deleted_at !== null) return false;
       if (opts?.to && t.date > opts.to) return false;
       if (opts?.categoryId && t.category_id !== opts.categoryId) return false;
       if (opts?.userId && t.user_id !== opts.userId) return false;
@@ -179,4 +179,16 @@ export async function listTransactions(
     .toArray();
 
   return items.sort((a, b) => b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at));
+}
+
+/** N transaksi terakhir. Coba 60 hari terakhir dulu; baru baca semua kalau
+ *  belum cukup (akun yang jarang dipakai). */
+export async function listRecentTransactions(
+  householdId: string,
+  limit: number,
+  opts?: Omit<TransactionFilterOptions, "from" | "to">
+): Promise<Transaction[]> {
+  const recent = await listTransactions(householdId, { ...opts, from: shiftDays(localISODate(), -60) });
+  if (recent.length >= limit) return recent.slice(0, limit);
+  return (await listTransactions(householdId, opts)).slice(0, limit);
 }

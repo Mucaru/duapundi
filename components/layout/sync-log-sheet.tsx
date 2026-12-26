@@ -21,6 +21,8 @@ const ENTITY_LABEL: Record<string, string> = {
   category: "Kategori",
   wallet: "Dompet",
   budget: "Budget",
+  trip: "Liburan",
+  trip_item: "Isi liburan",
   household: "Household",
 };
 

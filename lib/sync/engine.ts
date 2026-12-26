@@ -1,3 +1,4 @@
+import { db } from "@/lib/db/schema";
 import { flushQueue, resetStuckItems } from "./push";
 import { reconcileAll, subscribeRealtime } from "./pull";
 import { setSyncing } from "./status";
@@ -34,6 +35,9 @@ export function startSyncEngine(householdId: string): SyncHandle {
 
   async function runPushCycle() {
     if (stopped || !navigator.onLine) return;
+    // Antrean kosong → diem. Dulu status "Sinkron…" nyala tiap 15 detik
+    // walau gak ada kerjaan, bikin header goyang & render ulang sia-sia.
+    if ((await db.sync_queue.count()) === 0) return;
     setSyncing(true);
     try {
       await flushQueue();

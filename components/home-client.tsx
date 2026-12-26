@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
 import { useHousehold } from "@/hooks/use-household";
 import { useCurrentUser } from "@/hooks/use-current-user";
 import { useActiveWallet } from "@/hooks/use-active-wallet";
@@ -8,21 +9,42 @@ import { usePinLock } from "@/hooks/use-pin-lock";
 import type { Transaction } from "@/types";
 import type { DateRangeFilter } from "@/components/transaction/transaction-filters";
 import { QuickAddSheet } from "@/components/transaction/quick-add-sheet";
-import { BulkAddSheet } from "@/components/transaction/bulk-add-sheet";
-import { TransactionDetailSheet } from "@/components/transaction/transaction-detail-sheet";
 import { WalletSwitcher } from "@/components/wallet/wallet-switcher";
 import { SyncStatusBadge } from "@/components/layout/sync-status-badge";
 import { SyncProvider } from "@/components/providers/sync-provider";
-import { BudgetManagerSheet } from "@/components/budget/budget-manager-sheet";
 import { PinLockScreen } from "@/components/pin/pin-lock-screen";
 import { BottomNav, SideNav, type AppTab } from "@/components/layout/app-nav";
 import { HomeView } from "@/components/views/home-view";
-import { HistoryView } from "@/components/views/history-view";
-import { StatsView } from "@/components/views/stats-view";
-import { ProfileView } from "@/components/views/profile-view";
 import { Mascot } from "@/components/mascot/mascot";
 import { MascotPeek } from "@/components/mascot/mascot-peek";
 import { greetingForHour } from "@/lib/utils";
+
+// Beranda & form catat dimuat duluan; sisanya nyusul pas browser nganggur,
+// jadi pertama buka ringan tapi pindah tab tetap instan (& tetap offline).
+const loadHistory = () => import("@/components/views/history-view");
+const loadStats = () => import("@/components/views/stats-view");
+const loadProfile = () => import("@/components/views/profile-view");
+const loadBulk = () => import("@/components/transaction/bulk-add-sheet");
+const loadDetail = () => import("@/components/transaction/transaction-detail-sheet");
+const loadBudget = () => import("@/components/budget/budget-manager-sheet");
+
+const HistoryView = dynamic(() => loadHistory().then((m) => m.HistoryView), { ssr: false });
+const StatsView = dynamic(() => loadStats().then((m) => m.StatsView), { ssr: false });
+const ProfileView = dynamic(() => loadProfile().then((m) => m.ProfileView), { ssr: false });
+const BulkAddSheet = dynamic(() => loadBulk().then((m) => m.BulkAddSheet), { ssr: false });
+const TransactionDetailSheet = dynamic(() => loadDetail().then((m) => m.TransactionDetailSheet), { ssr: false });
+const BudgetManagerSheet = dynamic(() => loadBudget().then((m) => m.BudgetManagerSheet), { ssr: false });
+
+function usePreloadWhenIdle() {
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      for (const load of [loadHistory, loadStats, loadProfile, loadDetail, loadBulk, loadBudget]) {
+        load().catch(() => {}); // offline: dicoba lagi pas beneran dibuka
+      }
+    }, 2500);
+    return () => window.clearTimeout(id);
+  }, []);
+}
 
 interface HomeClientProps {
   fallbackName: string;
@@ -32,6 +54,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
   const { ready, bootstrapError, household, wallets, categories, members } = useHousehold();
   const { userId } = useCurrentUser();
   const { locked, unlock, ready: pinReady } = usePinLock();
+  usePreloadWhenIdle();
   const [tab, setTab] = useState<AppTab>("home");
   const [dateRange, setDateRange] = useState<DateRangeFilter>("this_month");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
@@ -188,24 +211,24 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
             householdId={household.id}
             userId={userId}
           />
-          <BulkAddSheet
+          {bulkOpen && <BulkAddSheet
             open={bulkOpen}
             onOpenChange={setBulkOpen}
             categories={categories}
             activeWallet={activeWallet}
             householdId={household.id}
             userId={userId}
-          />
-          <TransactionDetailSheet
+          />}
+          {selectedTransaction && <TransactionDetailSheet
             transaction={selectedTransaction}
             categories={categories}
             userId={userId}
             onClose={() => setSelectedTransaction(null)}
-          />
+          />}
         </>
       )}
 
-      <BudgetManagerSheet householdId={household.id} open={budgetSheetOpen} onOpenChange={setBudgetSheetOpen} />
+      {budgetSheetOpen && <BudgetManagerSheet householdId={household.id} open onOpenChange={setBudgetSheetOpen} />}
     </div>
   );
 }

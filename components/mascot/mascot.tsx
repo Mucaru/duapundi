@@ -8,12 +8,16 @@ import { Cat } from "./cat";
 
 /**
  * "Cemong" — kucing belang tiga penjaga dompet. Tiap transaksi = satu ikan buat dia:
- * - idle: napas, kedip, kuping gerak, badan & mata ngikutin kursor/jari,
- *   sesekali gerak sendiri (garuk kuping, dadah, ngunyah)
- * - tap: reaksi acak + omongan; tap beruntun: pusing; tekan-tahan: dielus
+ * - idle: napas, kedip, kuping & buntut gerak, mata ngikutin jari/kursor,
+ *   sesekali beraksi sendiri (joget, ngulet, bersin, guling, garuk kuping)
+ * - tap tergantung titiknya: hidung = bersin, perut = kegelian, kepala = manja,
+ *   buntut = kaget. Tap beruntun = pusing. Tekan-tahan = dielus.
  * - `cheerMascot()` → makan ikan lalu pesta tiap transaksi kesimpen
  * - `fullness` → pipinya makin gembul tiap kali nyatet hari itu
- * Ringan: SVG + CSS doang, animasi berhenti kalau lagi gak keliatan.
+ *
+ * Ringan: gerakan yang nonstop cuma transform di elemen HTML (dikerjain
+ * GPU). Bagian dalam SVG cuma gerak sebentar-sebentar, karena animasi di
+ * dalam SVG bikin browser gambar ulang tiap frame.
  */
 
 export type MascotMood =
@@ -25,7 +29,13 @@ export type MascotMood =
   | "party"
   | "eat"
   | "love"
-  | "dizzy";
+  | "dizzy"
+  | "laugh"
+  | "surprised"
+  | "wink"
+  | "starry"
+  | "determined"
+  | "shy";
 
 export const MASCOT_EVENT = "mt-mascot";
 export interface CheerDetail {
@@ -48,11 +58,56 @@ const DEFAULT_LINES: Record<MascotMood, string[]> = {
   eat: ["Nyam nyam nyam..."],
   love: ["Purrr... enak dielus...", "Lagi dong!", "Aku sayang kamu!"],
   dizzy: ["Pusiiing... udahan dong!", "Dunia muter-muter..."],
+  laugh: ["Hihihi geli!", "Ahaha ampun, perutku!", "Udah udah, geli tau!"],
+  surprised: ["Eh! Buntutku!", "Meong?! Kaget aku!", "Hah, siapa itu?"],
+  wink: ["Rahasia kita berdua ya.", "Kamu keren hari ini.", "Sip, serahin ke aku!"],
+  starry: ["Waaah, keren banget!", "Kamu juaranya!", "Bangga banget sama kamu!"],
+  determined: ["Ayo, kita bisa!", "Semangat! Dikit lagi!", "Fokus ke target kita!"],
+  shy: ["Ih, jadi malu...", "Hehe, makasih ya.", "Kamu baik banget deh."],
 };
+
+const SNEEZE_LINES = ["Ha... hachiii!", "Hidungku jangan dipencet!", "Boop! Hehe."];
+
+/** Penyemangat umum — dipakai pas Cemong jalan-jalan & ngoceh sendiri. */
+export const PEP_LINES = [
+  "Semangat! Kamu udah sejauh ini.",
+  "Pelan-pelan asal konsisten ya.",
+  "Capek? Istirahat dulu, aku temenin.",
+  "Nabung dikit tetap nabung lho!",
+  "Kamu hebat, jangan lupa minum!",
+  "Satu langkah kecil tiap hari.",
+  "Dompet rapi, hati tenang.",
+  "Aku percaya sama kamu!",
+];
 
 const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
-type Reaction = "jump" | "spin" | "squish" | "wave" | "shake" | "scratch" | "nibble" | null;
+type Reaction = "jump" | "spin" | "squish" | "wave" | "shake" | "scratch" | "nibble"
+  | "dance" | "stretch" | "roll" | "sneeze" | "cheer" | "tickle" | null;
+type Move = Exclude<Reaction, null>;
+
+const MOVE_MS: Record<Move, number> = {
+  jump: 720, spin: 720, squish: 440, wave: 1220, shake: 540, scratch: 1070, nibble: 1220,
+  dance: 2400, stretch: 1500, roll: 1300, sneeze: 1200, cheer: 1700, tickle: 900,
+};
+
+/** Aksi spontan pas idle: [gerakan, ekspresi sesaat, celetukan]. */
+type IdleAct = [Move, MascotMood?, string?];
+const IDLE_ACTS: IdleAct[] = [
+  ["dance", "laugh", "Dangdut dulu, maaang!"],
+  ["dance", "happy"],
+  ["stretch", "sleepy", "Nguleeet dulu..."],
+  ["roll", "laugh", "Guling-guling!"],
+  ["sneeze", "surprised", "Hachiii!"],
+  ["cheer", "determined", "Semangat, kamu bisa!"],
+  ["wave", "wink", "Psst... semangat ya!"],
+  ["jump", "starry"],
+  ["scratch"],
+  ["nibble"],
+  ["squish", "shy"],
+];
+const SLEEPY_ACTS: IdleAct[] = [["stretch", "sleepy", "Hoaaam..."], ["scratch"], ["squish"]];
+const FIDGETS = [["blink", 220], ["blink", 220], ["tail", 2200], ["ears", 700], ["sniff", 800]] as const;
 interface Particle {
   id: number;
   dx: number;
@@ -77,6 +132,10 @@ interface MascotProps {
   greet?: string;
   /** 0–3: seberapa gembul pipinya (jumlah catatan hari ini) */
   fullness?: number;
+  /** Lagi jalan: badan goyang kiri-kanan */
+  walking?: boolean;
+  /** Hadap sebaliknya (gambarnya aja, omongan tetap kebaca) */
+  flip?: boolean;
 }
 
 let particleSeq = 0;
@@ -92,6 +151,8 @@ export function Mascot({
   themeOverride,
   greet,
   fullness = 0,
+  walking = false,
+  flip = false,
 }: MascotProps) {
   const { theme: activeTheme } = useTheme();
   const theme = themeOverride ?? activeTheme;
@@ -99,6 +160,12 @@ export function Mascot({
   const [reaction, setReaction] = useState<Reaction>(null);
   const [tempMood, setTempMood] = useState<MascotMood | null>(null);
   const [speech, setSpeech] = useState<string | null>(greet ?? null);
+  // Sapaan ganti (misal pas berhenti jalan) → derived state saat render.
+  const [prevGreet, setPrevGreet] = useState(greet);
+  if (greet !== prevGreet) {
+    setPrevGreet(greet);
+    setSpeech(greet ?? null);
+  }
   const [particles, setParticles] = useState<Particle[]>([]);
   const timers = useRef(new Set<number>());
   const taps = useRef<number[]>([]);
@@ -106,6 +173,11 @@ export function Mascot({
   const moodTimer = useRef(0);
   const petTimer = useRef(0);
   const petted = useRef(false);
+  /** Lagi ngobrol/diajak main → aksi spontan nunggu giliran */
+  const busy = useRef(false);
+  useEffect(() => {
+    busy.current = walking || speech !== null || tempMood !== null;
+  });
 
   const effectiveMood = tempMood ?? mood;
 
@@ -164,7 +236,7 @@ export function Mascot({
   );
 
   const react = useCallback(
-    (r: Exclude<Reaction, null>, ms = 720) => {
+    (r: Move, ms = MOVE_MS[r]) => {
       setReaction(null);
       // frame berikutnya biar animasi yang sama bisa diulang
       requestAnimationFrame(() => setReaction(r));
@@ -181,14 +253,15 @@ export function Mascot({
       const text = line ?? pick(DEFAULT_LINES[m]);
       if (m !== "party") {
         flashMood(m, 2400);
-        react(m === "worried" ? "shake" : "jump", 760);
+        react(m === "worried" ? "shake" : m === "starry" ? "dance" : "jump");
         say(text, 2600);
         return;
       }
       // Ikan jatuh → nyam → pesta
       flashMood("eat", 950, () => {
-        flashMood("party", 2400);
-        burst("coin", 4);
+        flashMood(pick<MascotMood>(["party", "starry", "laugh"]), 2600);
+        react(pick<Move>(["jump", "dance", "cheer"]));
+        burst("coin", 5);
         say(text, 3000);
       });
     }
@@ -208,29 +281,42 @@ export function Mascot({
     });
     io.observe(el);
 
-    let id = 0;
+    let actId = 0;
+    let fidgetId = 0;
     if (track && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const loop = () => {
-        id = window.setTimeout(() => {
-          if (visible && !document.hidden) {
-            const [action, ms] = pick<[Exclude<Reaction, null>, number]>([
-              ["scratch", 1100],
-              ["nibble", 1300],
-              ["wave", 1300],
-              ["squish", 500],
-            ]);
-            react(action, ms);
+      const awake = () => visible && !document.hidden;
+      const act = () => {
+        actId = window.setTimeout(() => {
+          if (awake() && !busy.current) {
+            const [move, face, line] = pick(mood === "sleepy" ? SLEEPY_ACTS : IDLE_ACTS);
+            react(move);
+            if (face) flashMood(face, MOVE_MS[move] + 300);
+            // Sesekali aja ngomongnya, biar gak bawel
+            if (line && Math.random() < 0.45) say(line, 2400);
           }
-          loop();
-        }, 6000 + Math.random() * 6000);
+          act();
+        }, 7000 + Math.random() * 6000);
       };
-      loop();
+      // Kedip dkk: atribut sesaat langsung ke DOM, tanpa render React.
+      const fidget = () => {
+        fidgetId = window.setTimeout(() => {
+          const [name, ms] = pick([...FIDGETS]);
+          if (awake()) el.setAttribute("data-fidget", name);
+          fidgetId = window.setTimeout(() => {
+            el.removeAttribute("data-fidget");
+            fidget();
+          }, ms);
+        }, 1600 + Math.random() * 2200);
+      };
+      act();
+      fidget();
     }
     return () => {
       io.disconnect();
-      window.clearTimeout(id);
+      window.clearTimeout(actId);
+      window.clearTimeout(fidgetId);
     };
-  }, [track, react]);
+  }, [track, react, mood, flashMood, say]);
 
   // Mata ngikutin pointer — ditulis langsung ke CSS var (tanpa re-render)
   useEffect(() => {
@@ -286,12 +372,12 @@ export function Mascot({
     window.clearInterval(petTimer.current);
   }
 
-  function handleTap() {
+  function handleTap(e: React.MouseEvent<HTMLElement>) {
     if (petted.current) {
       petted.current = false; // klik sisa dari elusan, bukan tap
       return;
     }
-    const now = Date.now();
+    const now = e.timeStamp;
     taps.current = [...taps.current.filter((t) => now - t < 1500), now];
     navigator.vibrate?.(8);
 
@@ -303,13 +389,30 @@ export function Mascot({
       return;
     }
 
-    const options: Exclude<Reaction, null>[] = ["jump", "spin", "squish", "wave"];
-    react(pick(options));
-    burst(effectiveMood === "worried" ? "spark" : "heart", 3);
+    // detail 0 = dari keyboard, gak ada titik tap-nya
+    const r = e.currentTarget.getBoundingClientRect();
+    const x = e.detail ? (e.clientX - r.left) / r.width : 0.5;
+    const y = e.detail ? (e.clientY - r.top) / r.height : 0.1;
+    const tailSide = flip ? x < 0.16 : x > 0.84;
 
-    const pool = [...(lines ?? []), ...DEFAULT_LINES[mood]];
+    if (tailSide && y > 0.5) return play("jump", "surprised", "spark");
+    if (Math.abs(x - 0.5) < 0.13 && y > 0.46 && y < 0.62) {
+      return play("sneeze", "surprised", "spark", pick(SNEEZE_LINES));
+    }
+    if (y > 0.64) return play("tickle", "laugh", "heart");
+
+    // Kepala: manja + ngobrol (kalimat kontekstual duluan)
+    const pool = [...(lines ?? []), ...DEFAULT_LINES[mood], ...PEP_LINES];
     const text = pool[lineIdx.current % pool.length];
     lineIdx.current += 1;
+    const faces: MascotMood[] = mood === "worried" ? ["determined", "shy"] : ["wink", "shy", "starry", "determined", "happy"];
+    play(pick<Move>(["jump", "spin", "wave", "cheer", "dance"]), pick(faces), "heart", text);
+  }
+
+  function play(move: Move, face: MascotMood, particle: Particle["kind"], text = pick(DEFAULT_LINES[face])) {
+    react(move);
+    flashMood(face, Math.max(1600, MOVE_MS[move] + 200));
+    burst(particle, 3);
     say(text);
   }
 
@@ -323,6 +426,7 @@ export function Mascot({
         "mascot relative select-none",
         !interactive && !track && "is-still",
         reaction && `is-${reaction}`,
+        walking && "is-walking",
         className
       )}
     >
@@ -339,11 +443,22 @@ export function Mascot({
             }
           : { "aria-hidden": true })}
         className={cn(
-          "block h-full w-full touch-manipulation outline-none",
+          "relative block h-full w-full touch-manipulation outline-none",
           interactive && "cursor-pointer focus-visible:rounded-full focus-visible:ring-2 focus-visible:ring-ring"
         )}
       >
-        <Cat mood={effectiveMood} theme={theme} fullness={fullness} />
+        <span className="m-shadow" />
+        <span className="m-stage">
+          <span className={cn("block h-full w-full", flip && "-scale-x-100")}>
+            <Cat mood={effectiveMood} theme={theme} fullness={fullness} />
+          </span>
+        </span>
+        {effectiveMood === "sleepy" && (
+          <>
+            <span className="m-zzz">z</span>
+            <span className="m-zzz m-zzz-2">z</span>
+          </>
+        )}
       </Tag>
 
       {/* Partikel */}

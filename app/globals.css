@@ -404,16 +404,16 @@ body {
 
 /* =========================================================
    MASKOT "CEMONG" — kucing: idle, reaksi tap, makan ikan
-   Cuma transform & opacity (murah, gak bikin layout ulang).
+   Gerakan nonstop HANYA di elemen HTML (.m-stage, .m-shadow, .m-zzz):
+   itu dikerjain GPU. Bagian dalam SVG gerak cuma sesaat (data-fidget /
+   is-*), soalnya animasi SVG maksa gambar ulang tiap frame.
    ========================================================= */
 .mascot svg {
   overflow: visible;
 }
-.mascot .m-body,
 .mascot .m-eye,
 .mascot .m-arm-l,
 .mascot .m-arm-r,
-.mascot .m-shadow,
 .mascot .m-ear-l,
 .mascot .m-ear-r,
 .mascot .m-puff,
@@ -440,18 +440,19 @@ body {
   transition: transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 @keyframes m-ear {
-  0%, 86%, 94%, 100% { transform: rotate(0deg); }
-  90% { transform: rotate(-14deg); }
-  97% { transform: rotate(9deg); }
+  0%, 100% { transform: rotate(0deg); }
+  35% { transform: rotate(-14deg); }
+  70% { transform: rotate(9deg); }
 }
 @keyframes m-sniff {
-  0%, 70%, 100% { transform: translateY(0) scale(1); }
-  75%, 85% { transform: translateY(-0.8px) scale(1.12); }
-  80%, 90% { transform: translateY(0.4px) scale(0.96); }
+  0%, 100% { transform: translateY(0) scale(1); }
+  35% { transform: translateY(-0.8px) scale(1.14); }
+  70% { transform: translateY(0.4px) scale(0.96); }
 }
 @keyframes m-tail {
-  0%, 100% { transform: rotate(-5deg); }
-  50% { transform: rotate(11deg); }
+  0%, 100% { transform: rotate(0deg); }
+  30% { transform: rotate(-7deg); }
+  70% { transform: rotate(13deg); }
 }
 @keyframes m-chew {
   0%, 100% { transform: scale(1); }
@@ -491,8 +492,8 @@ body {
   50% { transform: scaleX(0.88); opacity: 0.14; }
 }
 @keyframes m-blink {
-  0%, 92%, 100% { transform: scaleY(1); }
-  95% { transform: scaleY(0.08); }
+  0%, 100% { transform: scaleY(1); }
+  50% { transform: scaleY(0.08); }
 }
 @keyframes m-wave {
   0%, 100% { transform: translate(0, 0) rotate(0deg); }
@@ -531,41 +532,109 @@ body {
   from { opacity: 0; transform: translateY(6px) scale(0.92); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+@keyframes m-walk {
+  0%, 100% { transform: translateY(0) rotate(-5deg); }
+  25%, 75% { transform: translateY(-4px) rotate(0deg); }
+  50% { transform: translateY(0) rotate(5deg); }
+}
+@keyframes m-dance {
+  0%, 100% { transform: translateX(0) rotate(0); }
+  20% { transform: translate(-7px, -3px) rotate(-10deg); }
+  40% { transform: translate(7px, -3px) rotate(10deg); }
+  60% { transform: translate(-5px, 1px) rotate(-6deg) scale(1.06, 0.93); }
+  80% { transform: translateY(-9px) scale(0.96, 1.05); }
+}
+@keyframes m-stretch {
+  0%, 100% { transform: scale(1, 1); }
+  30%, 60% { transform: scale(0.9, 1.15) rotate(-3deg); }
+  80% { transform: scale(1.1, 0.9); }
+}
+@keyframes m-roll {
+  0% { transform: translateX(0) rotate(0); }
+  50% { transform: translateX(-14px) rotate(-180deg); }
+  100% { transform: translateX(0) rotate(-360deg); }
+}
+@keyframes m-sneeze {
+  0%, 100% { transform: rotate(0) scale(1); }
+  30%, 45% { transform: translateY(-3px) rotate(-7deg) scale(0.97, 1.06); }
+  56% { transform: translateY(4px) rotate(9deg) scale(1.12, 0.86); }
+  72% { transform: rotate(-3deg) scale(0.98, 1.03); }
+}
+@keyframes m-cheer {
+  0%, 100% { transform: translateY(0) scale(1.03, 0.97); }
+  50% { transform: translateY(-10px) scale(0.97, 1.04); }
+}
+@keyframes m-giggle {
+  0%, 100% { transform: translateY(0) rotate(-2.5deg); }
+  50% { transform: translateY(-2px) rotate(2.5deg); }
+}
+@keyframes m-sway {
+  0%, 100% { transform: rotate(-7deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes m-flag {
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes m-arm-up-l {
+  0%, 100% { transform: translate(-12px, -8px); }
+  50% { transform: translate(-19px, -20px); }
+}
+@keyframes m-arm-up-r {
+  0%, 100% { transform: translate(12px, -8px); }
+  50% { transform: translate(19px, -20px); }
+}
 @keyframes m-zzz {
   0% { opacity: 0; transform: translate(0, 0) scale(0.7); }
   30% { opacity: 0.9; }
   100% { opacity: 0; transform: translate(10px, -18px) scale(1.1); }
 }
 
-.mascot .m-body {
-  transform-origin: 50% 100%;
+.mascot .m-stage {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-origin: 50% 90%;
+  will-change: transform;
   animation: m-bob 2.8s ease-in-out infinite;
 }
 .mascot .m-shadow {
-  transform-origin: center;
+  position: absolute;
+  left: 25%;
+  bottom: 4.5%;
+  width: 50%;
+  height: 7.5%;
+  border-radius: 50%;
+  background: var(--mascot-ink);
+  opacity: 0.2;
+  will-change: transform;
   animation: m-shadow 2.8s ease-in-out infinite;
 }
-.mascot .m-eye {
-  transform-origin: center;
-  animation: m-blink 4.6s infinite;
-}
-.mascot .m-eye-r {
-  animation-delay: 0.04s;
+.mascot[data-fidget="blink"] .m-eye {
+  animation: m-blink 200ms ease-in-out;
 }
 .mascot .m-ear-l,
 .mascot .m-ear-r {
   transform-origin: 50% 90%;
-  animation: m-ear 5.4s ease-in-out infinite;
 }
-.mascot .m-ear-r {
-  animation-delay: -2.3s;
+.mascot[data-fidget="ears"] .m-ear-l,
+.mascot[data-fidget="ears"] .m-ear-r {
+  animation: m-ear 340ms ease-in-out 2;
 }
-.mascot .m-nose {
-  animation: m-sniff 3.6s ease-in-out infinite;
+.mascot[data-fidget="ears"] .m-ear-r {
+  animation-delay: 90ms;
+}
+.mascot[data-fidget="sniff"] .m-nose {
+  animation: m-sniff 400ms ease-in-out 2;
 }
 .mascot .m-tail {
   transform-origin: 0% 100%;
-  animation: m-tail 2.2s ease-in-out infinite;
+}
+.mascot[data-fidget="tail"] .m-tail,
+.mascot.is-dance .m-tail,
+.mascot.is-cheer .m-tail {
+  animation: m-tail 1.1s ease-in-out 2;
 }
 .mascot[data-mood="eat"] .m-cheek,
 .mascot.is-nibble .m-cheek {
@@ -591,32 +660,82 @@ body {
 .mascot.is-wave .m-arm-r {
   animation: m-wave 1.2s ease-in-out;
 }
-.mascot[data-mood="party"] .m-body {
+.mascot[data-mood="party"] .m-stage {
   animation: m-jump 1.2s cubic-bezier(0.3, 0.7, 0.3, 1) infinite;
 }
-.mascot[data-mood="love"] .m-body {
+.mascot[data-mood="love"] .m-stage {
   animation: m-purr 0.5s ease-in-out infinite;
 }
-.mascot.is-jump .m-body {
+.mascot.is-jump .m-stage {
   animation: m-jump 700ms cubic-bezier(0.3, 0.7, 0.3, 1);
 }
-.mascot.is-spin .m-flip {
-  transform-origin: 60px 70px;
+.mascot.is-spin .m-stage {
   animation: m-spin 700ms cubic-bezier(0.45, 0, 0.2, 1);
 }
-.mascot.is-shake .m-body {
+.mascot.is-shake .m-stage {
   animation: m-shake 520ms ease-in-out;
 }
-.mascot.is-squish .m-body {
+.mascot.is-squish .m-stage {
   animation: m-squish 420ms ease-out;
 }
 .mascot .m-particle {
   animation: m-float-up 1s ease-out forwards;
 }
+.mascot[data-mood="laugh"] .m-stage {
+  animation: m-giggle 0.32s ease-in-out infinite;
+}
+.mascot[data-mood="dizzy"] .m-stage {
+  animation: m-sway 1.1s ease-in-out infinite;
+}
+.mascot[data-mood="determined"] .m-flag {
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  animation: m-flag 0.5s ease-in-out 4;
+}
+.mascot.is-walking .m-stage {
+  animation: m-walk 0.52s ease-in-out infinite;
+}
+.mascot.is-dance .m-stage {
+  animation: m-dance 1.2s ease-in-out 2;
+}
+.mascot.is-stretch .m-stage {
+  animation: m-stretch 1.5s ease-in-out;
+}
+.mascot.is-roll .m-stage {
+  transform-origin: 50% 58%;
+  animation: m-roll 1.3s cubic-bezier(0.45, 0, 0.3, 1);
+}
+.mascot.is-sneeze .m-stage {
+  animation: m-sneeze 1.2s ease-out;
+}
+.mascot.is-tickle .m-stage {
+  animation: m-giggle 0.18s linear 5;
+}
+.mascot.is-cheer .m-stage {
+  animation: m-cheer 0.56s ease-in-out 3;
+}
+.mascot.is-dance .m-arm-l,
+.mascot.is-cheer .m-arm-l {
+  animation: m-arm-up-l 0.56s ease-in-out 4;
+}
+.mascot.is-dance .m-arm-r,
+.mascot.is-cheer .m-arm-r {
+  animation: m-arm-up-r 0.56s ease-in-out 4;
+}
 .mascot .m-zzz {
+  position: absolute;
+  left: 80%;
+  top: 14%;
+  font-size: 0.8rem;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--mascot-zzz);
   animation: m-zzz 2.4s ease-out infinite;
 }
 .mascot .m-zzz-2 {
+  left: 88%;
+  top: 7%;
+  font-size: 0.65rem;
   animation-delay: 1.2s;
 }
 /* Preview (picker tema) — diem aja, hemat CPU */

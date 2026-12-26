@@ -1,80 +1,57 @@
 import { db } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/client";
-import type { Transaction, Category, Wallet, Budget } from "@/types";
+import type { Transaction, Category, Wallet, Budget, Trip, TripItem } from "@/types";
+
+const LOCAL_TABLES = {
+  transaction: "transactions",
+  category: "categories",
+  wallet: "wallets",
+  budget: "budgets",
+  trip: "trips",
+  trip_item: "trip_items",
+} as const;
+
+type SyncedEntity = keyof typeof LOCAL_TABLES;
+interface SyncedRow {
+  id: string;
+  updated_at: string;
+}
 
 /**
- * Merge satu row (transaksi/kategori/wallet/budget) yang datang dari
- * server (baik lewat Realtime event maupun reconcile fetch) ke Dexie.
- * Ini jantung dari conflict resolution: row remote MENANG kalau
- * updated_at server-nya lebih baru dari yang kita punya lokal — penuh
- * (whole row), bukan field-level merge. Lihat catatan arsitektur:
- * field-level merge berisiko untuk data keuangan.
+ * Merge row dari server (Realtime maupun reconcile) ke Dexie. Row remote
+ * MENANG kalau updated_at server-nya >= punya lokal — whole row, bukan
+ * per field (berisiko buat data keuangan).
  *
- * Kalau ada entry sync_queue yang masih pending untuk id ini, kita TUNDA
- * merge — supaya edit lokal yang belum sempat ke-push gak ketiban
- * perubahan luar duluan. Push engine akan menang belakangan dan hasil
- * finalnya tetap konsisten (server jadi source of truth setelah push
- * kita sukses).
+ * Row yang masih punya antrean di sync_queue DITUNDA, supaya edit lokal
+ * yang belum ke-push gak ketiban perubahan luar duluan.
+ *
+ * Satu transaksi Dexie buat semua row: UI cuma baca ulang SEKALI. Dulu
+ * ditulis satu-satu, jadi sync awal ribuan transaksi bikin app macet.
  */
-export async function mergeRemoteTransaction(remote: Transaction): Promise<void> {
-  const pendingForThisId = await db.sync_queue
-    .where("entity_id")
-    .equals(remote.id)
-    .and((i) => i.entity === "transaction")
-    .count();
-
-  if (pendingForThisId > 0) return;
-
-  const local = await db.transactions.get(remote.id);
-  if (!local || new Date(remote.updated_at) >= new Date(local.updated_at)) {
-    await db.transactions.put(remote);
-  }
+export async function mergeRemoteRows(entity: SyncedEntity, rows: SyncedRow[]): Promise<void> {
+  if (rows.length === 0) return;
+  const table = db.table<SyncedRow, string>(LOCAL_TABLES[entity]);
+  await db.transaction("rw", table, db.sync_queue, async () => {
+    const queued = await db.sync_queue.where("entity").equals(entity).toArray();
+    const pending = new Set(queued.map((i) => i.entity_id));
+    const locals = await table.bulkGet(rows.map((r) => r.id));
+    const winners = rows.filter((remote, i) => {
+      const local = locals[i];
+      return (
+        !pending.has(remote.id) &&
+        (!local || new Date(remote.updated_at) >= new Date(local.updated_at))
+      );
+    });
+    if (winners.length > 0) await table.bulkPut(winners);
+  });
 }
 
-export async function mergeRemoteCategory(remote: Category): Promise<void> {
-  const pendingForThisId = await db.sync_queue
-    .where("entity_id")
-    .equals(remote.id)
-    .and((i) => i.entity === "category")
-    .count();
-
-  if (pendingForThisId > 0) return;
-
-  const local = await db.categories.get(remote.id);
-  if (!local || new Date(remote.updated_at) >= new Date(local.updated_at)) {
-    await db.categories.put(remote);
-  }
-}
-
-export async function mergeRemoteWallet(remote: Wallet): Promise<void> {
-  const pendingForThisId = await db.sync_queue
-    .where("entity_id")
-    .equals(remote.id)
-    .and((i) => i.entity === "wallet")
-    .count();
-
-  if (pendingForThisId > 0) return;
-
-  const local = await db.wallets.get(remote.id);
-  if (!local || new Date(remote.updated_at) >= new Date(local.updated_at)) {
-    await db.wallets.put(remote);
-  }
-}
-
-export async function mergeRemoteBudget(remote: Budget): Promise<void> {
-  const pendingForThisId = await db.sync_queue
-    .where("entity_id")
-    .equals(remote.id)
-    .and((i) => i.entity === "budget")
-    .count();
-
-  if (pendingForThisId > 0) return;
-
-  const local = await db.budgets.get(remote.id);
-  if (!local || new Date(remote.updated_at) >= new Date(local.updated_at)) {
-    await db.budgets.put(remote);
-  }
-}
+export const mergeRemoteTransaction = (r: Transaction) => mergeRemoteRows("transaction", [r]);
+export const mergeRemoteCategory = (r: Category) => mergeRemoteRows("category", [r]);
+export const mergeRemoteWallet = (r: Wallet) => mergeRemoteRows("wallet", [r]);
+export const mergeRemoteBudget = (r: Budget) => mergeRemoteRows("budget", [r]);
+export const mergeRemoteTrip = (r: Trip) => mergeRemoteRows("trip", [r]);
+export const mergeRemoteTripItem = (r: TripItem) => mergeRemoteRows("trip_item", [r]);
 
 export function subscribeRealtime(householdId: string): () => void {
   const supabase = createClient();
@@ -135,87 +112,89 @@ export function subscribeRealtime(householdId: string): () => void {
     )
     .subscribe();
 
+  // Channel TERPISAH: kalau tabel trip belum ada / belum masuk publication,
+  // Realtime nolak satu channel penuh — jangan sampai transaksi ikut mati.
+  const filter = `household_id=eq.${householdId}`;
+  const tripChannel = supabase
+    .channel(`household:${householdId}:trips`)
+    .on("postgres_changes", { event: "*", schema: "public", table: "trips", filter }, (payload) => {
+      const row = payload.new as Trip | undefined;
+      if (row?.id) void mergeRemoteTrip(row);
+    })
+    .on("postgres_changes", { event: "*", schema: "public", table: "trip_items", filter }, (payload) => {
+      const row = payload.new as TripItem | undefined;
+      if (row?.id) void mergeRemoteTripItem(row);
+    })
+    .subscribe();
+
   return () => {
     supabase.removeChannel(channel);
+    supabase.removeChannel(tripChannel);
   };
 }
 
+const PAGE_SIZE = 1000; // batas default baris per request di Supabase
+
 /**
- * Reconcile fetch — dipanggil sekali tiap kali app kembali online (bukan
- * cuma andalin Realtime, karena event yang terjadi PAS device offline gak
- * akan pernah sampai lewat Realtime; harus di-pull manual). Ambil semua
- * row (transaksi + kategori + wallet + budget) yang updated_at-nya lebih
- * baru dari waktu terakhir kita reconcile.
+ * Ambil SEMUA row yang berubah sejak `since`, per halaman. Tanpa ini,
+ * household dengan >1000 transaksi cuma dapet 1000 baris di device baru
+ * sementara checkpoint kadung maju — sisanya gak pernah ketarik.
  */
-export async function reconcileAll(householdId: string): Promise<void> {
+async function fetchChanged(
+  table: string,
+  householdId: string,
+  since: string | null
+): Promise<{ rows: SyncedRow[]; ok: boolean }> {
   const supabase = createClient();
-  const storageKey = `last_reconcile:${householdId}`;
-  const lastSync = localStorage.getItem(storageKey);
-
-  let txQuery = supabase.from("transactions").select("*").eq("household_id", householdId);
-  let catQuery = supabase.from("categories").select("*").eq("household_id", householdId);
-  let walletQuery = supabase.from("wallets").select("*").eq("household_id", householdId);
-  let budgetQuery = supabase.from("budgets").select("*").eq("household_id", householdId);
-
-  if (lastSync) {
-    txQuery = txQuery.gt("updated_at", lastSync);
-    catQuery = catQuery.gt("updated_at", lastSync);
-    walletQuery = walletQuery.gt("updated_at", lastSync);
-    budgetQuery = budgetQuery.gt("updated_at", lastSync);
+  const rows: SyncedRow[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    let query = supabase.from(table).select("*").eq("household_id", householdId);
+    if (since) query = query.gt("updated_at", since);
+    const { data, error } = await query
+      .order("updated_at", { ascending: true })
+      .order("id", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) return { rows, ok: false };
+    rows.push(...(data as SyncedRow[]));
+    if (data.length < PAGE_SIZE) return { rows, ok: true };
   }
+}
 
-  const [txResult, catResult, walletResult, budgetResult] = await Promise.all([
-    txQuery,
-    catQuery,
-    walletQuery,
-    budgetQuery,
-  ]);
-
-  // Kalau ADA SATU AJA query yang gagal (misal network kepotong di
-  // tengah), JANGAN majuin checkpoint. Kalau tetap dimajuin, perubahan
-  // yang kelewat di window ini hilang permanen — reconcile berikutnya
-  // cuma nyari yang lebih baru dari checkpoint, jadi window yang gagal
-  // tadi gak akan pernah di-retry. Lebih aman reconcile ulang window
-  // yang sama (idempotent, gak masalah proses dobel) daripada diam-diam
-  // kehilangan data.
-  const hadError = Boolean(
-    txResult.error || catResult.error || walletResult.error || budgetResult.error
+/**
+ * Reconcile satu grup tabel yang berbagi checkpoint. Checkpoint baru =
+ * updated_at TERBESAR dari server (bukan jam device, yang bisa meleset),
+ * dan cuma maju kalau SEMUA query sukses — kalau ada yang gagal, window
+ * yang sama diulang nanti (idempotent) daripada diam-diam kehilangan data.
+ */
+async function reconcileGroup(
+  householdId: string,
+  storageKey: string,
+  entities: SyncedEntity[]
+): Promise<void> {
+  const since = localStorage.getItem(storageKey);
+  const results = await Promise.all(
+    entities.map((e) => fetchChanged(LOCAL_TABLES[e], householdId, since))
   );
 
-  // Checkpoint baru = updated_at TERBESAR dari data yang beneran
-  // ke-fetch (server-authoritative), BUKAN jam device (new Date()).
-  // Kalau jam device kamu meleset dikit aja ke depan, pakai jam device
-  // sebagai checkpoint bisa bikin reconcile berikutnya nyari "lebih
-  // baru dari masa depan" — otomatis miss perubahan asli yang
-  // timestamp server-nya di belakang jam device yang salah itu.
-  let maxUpdatedAt = lastSync;
+  let max = since;
+  for (const [i, { rows }] of results.entries()) {
+    await mergeRemoteRows(entities[i], rows);
+    for (const r of rows) if (!max || r.updated_at > max) max = r.updated_at;
+  }
+  if (max && results.every((r) => r.ok)) localStorage.setItem(storageKey, max);
+}
 
-  if (txResult.data) {
-    for (const row of txResult.data as Transaction[]) {
-      await mergeRemoteTransaction(row);
-      if (!maxUpdatedAt || row.updated_at > maxUpdatedAt) maxUpdatedAt = row.updated_at;
-    }
-  }
-  if (catResult.data) {
-    for (const row of catResult.data as Category[]) {
-      await mergeRemoteCategory(row);
-      if (!maxUpdatedAt || row.updated_at > maxUpdatedAt) maxUpdatedAt = row.updated_at;
-    }
-  }
-  if (walletResult.data) {
-    for (const row of walletResult.data as Wallet[]) {
-      await mergeRemoteWallet(row);
-      if (!maxUpdatedAt || row.updated_at > maxUpdatedAt) maxUpdatedAt = row.updated_at;
-    }
-  }
-  if (budgetResult.data) {
-    for (const row of budgetResult.data as Budget[]) {
-      await mergeRemoteBudget(row);
-      if (!maxUpdatedAt || row.updated_at > maxUpdatedAt) maxUpdatedAt = row.updated_at;
-    }
-  }
-
-  if (!hadError && maxUpdatedAt) {
-    localStorage.setItem(storageKey, maxUpdatedAt);
-  }
+/**
+ * Dipanggil tiap kali app kembali online: event yang terjadi pas device
+ * offline gak pernah sampai lewat Realtime, jadi harus di-pull manual.
+ *
+ * Tabel trip punya checkpoint sendiri: kalau tabelnya baru ada belakangan
+ * (atau error), trip lama gak kelewat & transaksi gak ikut ketahan.
+ */
+export async function reconcileAll(householdId: string): Promise<void> {
+  await Promise.all([
+    reconcileGroup(householdId, `last_reconcile:${householdId}`, ["transaction", "category", "wallet", "budget"]),
+    reconcileGroup(householdId, `last_reconcile:trips:${householdId}`, ["trip"]),
+    reconcileGroup(householdId, `last_reconcile:trip_items:${householdId}`, ["trip_item"]),
+  ]);
 }
