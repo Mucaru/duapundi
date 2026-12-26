@@ -1,6 +1,9 @@
 import { db } from "@/lib/db/schema";
 import { flushQueue, resetStuckItems } from "./push";
 import { reconcileAll, subscribeRealtime } from "./pull";
+import { runRecurring } from "@/lib/db/recurring";
+import { cheerMascot } from "@/components/mascot/mascot";
+import { localISODate } from "@/lib/utils";
 import { setSyncing } from "./status";
 import { withSyncLeaderLock } from "./leader-lock";
 
@@ -33,7 +36,23 @@ export function startSyncEngine(householdId: string): SyncHandle {
   let unsubscribeRealtime: (() => void) | null = null;
   let releaseLock: (() => void) | null = null;
 
+  // Transaksi rutin: tiap app dibuka & tiap ganti hari. Jalan SESUDAH
+  // pull, biar yang udah dibikin / dihapus device lain ketauan duluan.
+  let recurringDay = "";
+  async function checkRecurring() {
+    const today = localISODate();
+    if (stopped || recurringDay === today) return;
+    recurringDay = today;
+    try {
+      const n = await runRecurring(householdId);
+      if (n > 0) cheerMascot({ mood: "starry", line: `${n} transaksi rutin udah aku catetin!` });
+    } catch {
+      recurringDay = ""; // dicoba lagi di putaran berikutnya
+    }
+  }
+
   async function runPushCycle() {
+    await checkRecurring();
     if (stopped || !navigator.onLine) return;
     // Antrean kosong → diem. Dulu status "Sinkron…" nyala tiap 15 detik
     // walau gak ada kerjaan, bikin header goyang & render ulang sia-sia.
@@ -93,6 +112,7 @@ export function startSyncEngine(householdId: string): SyncHandle {
             await resetStuckItems();
           }
           await runFullCycle();
+          await runPushCycle();
         }
         void boot();
 

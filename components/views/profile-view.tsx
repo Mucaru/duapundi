@@ -10,7 +10,8 @@ import {
   ChevronRight,
   PiggyBank,
   Check,
-  PawPrint,
+  Repeat,
+  HandCoins,
   ListPlus,
 } from "lucide-react";
 import { CategoryManagerSheet } from "@/components/category/category-manager-sheet";
@@ -21,10 +22,14 @@ import { Mascot } from "@/components/mascot/mascot";
 import { signOut } from "@/actions/auth";
 import { THEMES, type ThemeId } from "@/lib/theme/themes";
 import { useTheme } from "@/hooks/use-theme";
-import { isRoamEnabled, setRoamEnabled } from "@/lib/roam";
+import { disablePush } from "@/lib/push/client";
+import type { Category, Transaction, Wallet } from "@/types";
+import { CemongSection } from "@/components/profile/cemong-section";
+import { RecurringSheet } from "@/components/recurring/recurring-sheet";
+import { PatunganSheet } from "@/components/patungan/patungan-sheet";
 import { cn } from "@/lib/utils";
 
-type ActiveSheet = "category" | "wallet" | "pin" | "invite" | null;
+type ActiveSheet = "category" | "wallet" | "pin" | "invite" | "recurring" | "patungan" | null;
 
 interface ProfileViewProps {
   householdId: string;
@@ -32,6 +37,10 @@ interface ProfileViewProps {
   userName: string;
   userId: string;
   members: { id: string; name: string }[];
+  categories: Category[];
+  wallets: Wallet[];
+  activeWallet: Wallet | null;
+  onSelectTransaction: (t: Transaction) => void;
   onOpenBudget: () => void;
   onOpenBulk: () => void;
 }
@@ -42,6 +51,10 @@ export function ProfileView({
   userName,
   userId,
   members,
+  categories,
+  wallets,
+  activeWallet,
+  onSelectTransaction,
   onOpenBudget,
   onOpenBulk,
 }: ProfileViewProps) {
@@ -53,6 +66,8 @@ export function ProfileView({
       rows: [
         { label: "Kategori", hint: "Tambah, ubah warna, favorit", icon: Tags, onClick: () => setActiveSheet("category") },
         { label: "Akun & dompet", hint: "Cash, e-wallet, rekening", icon: WalletIcon, onClick: () => setActiveSheet("wallet") },
+        { label: "Transaksi rutin", hint: "Gaji, kos, langganan otomatis", icon: Repeat, onClick: () => setActiveSheet("recurring") },
+        { label: "Patungan", hint: "Siapa utang siapa, tandai lunas", icon: HandCoins, onClick: () => setActiveSheet("patungan") },
         { label: "Budget bulanan", hint: "Batas per kategori", icon: PiggyBank, onClick: onOpenBudget },
         { label: "Catat banyak sekaligus", hint: "Antrian beberapa transaksi", icon: ListPlus, onClick: onOpenBulk },
       ],
@@ -69,7 +84,7 @@ export function ProfileView({
   return (
     <div className="space-y-6">
       <section className="theme-card-shell shadow-lift relative flex items-center gap-4 overflow-hidden rounded-[2rem] p-5 sm:p-6">
-        <Mascot className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" mood="happy" bubble="right" lines={[`Hai ${userName}!`, "Aku Cemong, penjaga dompet kalian.", "Ganti tema, aku ikut ganti baju lho."]} />
+        <Mascot home className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" mood="happy" bubble="right" lines={[`Hai ${userName}!`, "Aku Cemong, penjaga dompet kalian.", "Ganti tema, aku ikut ganti baju lho."]} />
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-hero-ink/65">Household</p>
           <p className="truncate font-display text-2xl font-semibold leading-tight">{householdName}</p>
@@ -94,7 +109,7 @@ export function ProfileView({
       </section>
 
       <ThemeSection />
-      <RoamToggle />
+      <CemongSection />
 
       <div className="grid gap-6 md:grid-cols-2 md:items-start">
         {groups.map((g) => (
@@ -123,7 +138,13 @@ export function ProfileView({
         ))}
       </div>
 
-      <form action={signOut}>
+      <form
+        action={async () => {
+          // Pengingat akun ini jangan nyasar ke orang berikutnya di HP ini
+          await disablePush().catch(() => {});
+          await signOut();
+        }}
+      >
         <button
           type="submit"
           className="tap-feedback flex w-full items-center justify-center gap-2 rounded-[1.5rem] border border-border py-3.5 text-sm font-bold text-danger hover:bg-expense-soft"
@@ -133,6 +154,21 @@ export function ProfileView({
         </button>
       </form>
 
+      {activeSheet === "recurring" && (
+        <RecurringSheet householdId={householdId} userId={userId} categories={categories} wallets={wallets} activeWallet={activeWallet} onClose={() => setActiveSheet(null)} />
+      )}
+      {activeSheet === "patungan" && (
+        <PatunganSheet
+          householdId={householdId}
+          meId={userId}
+          members={members}
+          onClose={() => setActiveSheet(null)}
+          onOpenTx={(t) => {
+            setActiveSheet(null);
+            onSelectTransaction(t);
+          }}
+        />
+      )}
       <CategoryManagerSheet
         householdId={householdId}
         open={activeSheet === "category"}
@@ -212,33 +248,6 @@ function ThemeCard({
       </div>
       <p className="mt-2 text-sm font-bold">{name}</p>
       <p className="truncate text-[11px] text-ink-muted">{tagline}</p>
-    </button>
-  );
-}
-
-function RoamToggle() {
-  const [on, setOn] = useState(isRoamEnabled);
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => {
-        setRoamEnabled(!on);
-        setOn(!on);
-      }}
-      className="theme-surface flex w-full items-center gap-3 rounded-[1.5rem] border border-border bg-surface px-4 py-3.5 text-left lg:hidden"
-    >
-      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-muted text-primary">
-        <PawPrint className="h-4 w-4" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-ink">Cemong jalan-jalan</span>
-        <span className="block text-xs text-ink-muted">Sesekali lewat di layar buat nyemangatin</span>
-      </span>
-      <span className={cn("flex h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors", on ? "bg-primary" : "bg-border")}>
-        <span className={cn("h-5 w-5 rounded-full bg-surface transition-transform", on && "translate-x-5")} />
-      </span>
     </button>
   );
 }

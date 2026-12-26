@@ -290,3 +290,12 @@ Masalah dilaporkan: sering salah masukin transaksi ke dompet yang salah karena t
 - 🐛 Merge data server sekarang per batch + per halaman (dulu satu-satu & berhenti di 1.000 baris).
 - 🐛 Update gak boleh nyalip create yang belum sukses, dulu bikin data lokal ikut ditombstone.
 - Akun pindah ke avatar kiri atas di HP.
+
+## 🔁 Rutin, Tabungan, Patungan, Pengingat
+
+- ⚠️ **Wajib jalanin `0010_rutin_tabungan_patungan_pengingat.sql`**. Sebelum itu datanya nunggu di device, transaksi gak keganggu.
+- **Rutin**: dibikin di device pas app dibuka (`runRecurring`), termasuk yang kelewat. ID-nya UUID v5 dari aturan + periode, jadi dua device gak dobel & yang dihapus gak balik. Gak dihitung streak.
+- **Tabungan liburan**: `trip_savings`, cuma penanda, saldo gak berubah.
+- **Patungan**: pakai `is_shared` + `split_with` di transaksi; yang bayar = `user_id`, yang nyatet = `edited_by_user_id`. Pelunasan di `settlements`.
+- **Pengingat**: Web Push lewat Vercel Cron `/api/cron/reminder` (12:00 UTC = 19:00 WIB). Env Vercel: `VAPID_PRIVATE_KEY`, `CRON_SECRET`, `SUPABASE_SERVICE_ROLE_KEY`.
+- Cemong jalan-jalan di semua tab & desktop; maskot di kartu ngilang selama dia jalan.

@@ -9,12 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Numpad } from "./numpad";
 import { updateTransactionLocal, deleteTransactionLocal } from "@/lib/db/transactions";
 import { parseLocalDate } from "@/lib/utils";
+import { splitFields, splitValueOf, type SplitMember } from "@/lib/split";
+import { SplitPicker } from "./split-picker";
 import { CategoryGrid, sortCategories } from "./form-parts";
 
 interface TransactionDetailSheetProps {
   transaction: Transaction | null;
   categories: Category[];
   userId: string;
+  members: SplitMember[];
   onClose: () => void;
 }
 
@@ -28,24 +31,32 @@ function TransactionEditForm({
   transaction,
   categories,
   userId,
+  members,
   onClose,
 }: {
   transaction: Transaction;
   categories: Category[];
   userId: string;
+  members: SplitMember[];
   onClose: () => void;
 }) {
   const [amount, setAmount] = useState(String(transaction.amount));
   const [categoryId, setCategoryId] = useState<string | null>(transaction.category_id);
   const [note, setNote] = useState(transaction.note ?? "");
+  const [split, setSplit] = useState(() => splitValueOf(transaction));
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const visibleCategories = sortCategories(categories, transaction.type);
 
+  const numeric = parseInt(amount || "0", 10);
+  const shared = splitFields(split, numeric, members, transaction.user_id);
   const hasChanges =
-    parseInt(amount || "0", 10) !== transaction.amount ||
+    shared.user_id !== transaction.user_id ||
+    shared.is_shared !== transaction.is_shared ||
+    shared.split_with?.[0]?.amount !== transaction.split_with?.[0]?.amount ||
+    numeric !== transaction.amount ||
     categoryId !== transaction.category_id ||
     note !== (transaction.note ?? "");
 
@@ -54,7 +65,7 @@ function TransactionEditForm({
     setSaving(true);
     await updateTransactionLocal(
       transaction.id,
-      { amount: parseInt(amount, 10), category_id: categoryId, note: note || null },
+      { amount: numeric, category_id: categoryId, note: note || null, ...(members.length === 2 ? shared : {}) },
       userId
     );
     setSaving(false);
@@ -99,13 +110,18 @@ function TransactionEditForm({
         <Numpad value={amount} onChange={setAmount} tone={transaction.type} />
       </div>
 
-
       <input
         value={note}
         onChange={(e) => setNote(e.target.value)}
         placeholder="Catatan (opsional)"
         className="mt-3 w-full rounded-2xl border border-border bg-surface px-4 py-3 text-sm text-ink placeholder:text-ink-muted/80"
       />
+
+      {transaction.type === "expense" && (
+        <div className="mt-3">
+          <SplitPicker members={members} meId={userId} amount={numeric} value={split} onChange={setSplit} />
+        </div>
+      )}
 
       <Button
         size="lg"
@@ -134,6 +150,7 @@ export function TransactionDetailSheet({
   transaction,
   categories,
   userId,
+  members,
   onClose,
 }: TransactionDetailSheetProps) {
   return (
@@ -145,6 +162,7 @@ export function TransactionDetailSheet({
             transaction={transaction}
             categories={categories}
             userId={userId}
+            members={members}
             onClose={onClose}
           />
         )}

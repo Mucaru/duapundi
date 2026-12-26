@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { cheerMascot } from "@/components/mascot/mascot";
 import { Panel } from "@/components/views/home-view";
 import { fieldClass, Meter } from "./fields";
+import { netDebt, type SplitMember } from "@/lib/split";
+import { TripSavings } from "./trip-savings";
 import { TripItemSheet } from "./trip-item-sheet";
 import { TripSpendSheet } from "./trip-spend-sheet";
 
@@ -30,12 +32,13 @@ interface TripDetailProps {
   categories: Category[];
   activeWallet: Wallet | null;
   userId: string;
+  members: SplitMember[];
   onBack: () => void;
   onEdit: () => void;
   onOpenTx: (tx: Transaction) => void;
 }
 
-export function TripDetail({ data: { trip, items }, txById, categories, activeWallet, userId, onBack, onEdit, onOpenTx }: TripDetailProps) {
+export function TripDetail({ data: { trip, items, savings }, txById, categories, activeWallet, userId, members, onBack, onEdit, onOpenTx }: TripDetailProps) {
   const [section, setSection] = useState<Section>("plan");
   const [editor, setEditor] = useState<{ item: TripItem | null; day: number | null } | null>(null);
   const [spend, setSpend] = useState<{ item: TripItem | null } | null>(null);
@@ -45,6 +48,11 @@ export function TripDetail({ data: { trip, items }, txById, categories, activeWa
   const txOf = (i: TripItem) => (i.transaction_id ? txById.get(i.transaction_id) : undefined);
   const packing = items.filter((i) => i.kind === "packing").sort((a, b) => a.created_at.localeCompare(b.created_at));
   const over = trip.budget_amount > 0 && money.projected > trip.budget_amount;
+
+  const other = members.length === 2 ? members.find((m) => m.id !== userId) : undefined;
+  const tripTxs = items.flatMap((i) => txOf(i) ?? []);
+  const debt = other ? netDebt(tripTxs, [], userId, other.id) : 0;
+  const debtNote = !other || debt === 0 ? null : debt > 0 ? `Dari trip ini ${other.name} utang ${formatIDR(debt)} ke kamu.` : `Dari trip ini kamu utang ${formatIDR(-debt)} ke ${other.name}.`;
 
   async function share() {
     const text = tripShareText(trip, items);
@@ -118,7 +126,11 @@ export function TripDetail({ data: { trip, items }, txById, categories, activeWa
       {section === "plan" && (
         <PlanSection trip={trip} items={items} txOf={txOf} onAdd={(day) => setEditor({ item: null, day })} onEdit={(item) => setEditor({ item, day: item.day_index })} />
       )}
-      {section === "budget" && <BudgetSection trip={trip} money={money} over={over} onEdit={onEdit} onSpend={() => setSpend({ item: null })} />}
+      {section === "budget" && <BudgetSection
+          trip={trip} money={money} over={over} saved={savings.reduce((s, x) => s + x.amount, 0)}
+          debtNote={debtNote}
+          savingsPanel={<TripSavings trip={trip} savings={savings} target={trip.budget_amount || money.projected} members={members} userId={userId} />}
+          onEdit={onEdit} onSpend={() => setSpend({ item: null })} />}
       {section === "packing" && <PackingSection trip={trip} items={packing} />}
 
       {editor && (
@@ -139,7 +151,7 @@ export function TripDetail({ data: { trip, items }, txById, categories, activeWa
         />
       )}
       {spend && (
-        <TripSpendSheet trip={trip} item={spend.item} categories={categories} activeWallet={activeWallet} userId={userId} onClose={() => setSpend(null)} />
+        <TripSpendSheet trip={trip} item={spend.item} categories={categories} activeWallet={activeWallet} userId={userId} members={members} onClose={() => setSpend(null)} />
       )}
     </div>
   );
@@ -277,7 +289,7 @@ function PlanRow({ item, tx, onEdit }: { item: TripItem; tx: Transaction | undef
   );
 }
 
-function BudgetSection({ trip, money, over, onEdit, onSpend }: { trip: Trip; money: TripMoney; over: boolean; onEdit: () => void; onSpend: () => void }) {
+function BudgetSection({ trip, money, over, saved, debtNote, savingsPanel, onEdit, onSpend }: { trip: Trip; money: TripMoney; over: boolean; saved: number; debtNote: string | null; savingsPanel: React.ReactNode; onEdit: () => void; onSpend: () => void }) {
   const today = localISODate();
   const phase = tripPhase(trip, today);
   const budget = trip.budget_amount;
@@ -297,9 +309,9 @@ function BudgetSection({ trip, money, over, onEdit, onSpend }: { trip: Trip; mon
   else if (phase === "ongoing" && budget > 0) {
     const days = daysBetween(today, trip.end_date) + 1;
     tip = `Sisa ${formatIDR(left)} buat ${days} hari, sekitar ${formatIDR(Math.round(left / days))} per hari.`;
-  } else if (phase === "upcoming" && target > money.actual) {
+  } else if (phase === "upcoming" && target > money.actual + saved) {
     const weeks = Math.max(1, Math.ceil(daysBetween(today, trip.start_date) / 7));
-    tip = `Kalau nabung dari nol, sisihin ${formatIDR(Math.ceil((target - money.actual) / weeks))} per minggu sampai berangkat.`;
+    tip = `Kurang ${formatIDR(target - money.actual - saved)} lagi. Sisihin ${formatIDR(Math.ceil((target - money.actual - saved) / weeks))} per minggu sampai berangkat.`;
   } else if (phase === "past" && budget > 0) {
     tip = left >= 0 ? `Liburan kelar, hemat ${formatIDR(left)} dari budget!` : `Liburan kelar, lewat ${formatIDR(-left)} dari budget.`;
   }
@@ -316,10 +328,12 @@ function BudgetSection({ trip, money, over, onEdit, onSpend }: { trip: Trip; mon
           ))}
         </div>
         {tip && <p className={cn("rounded-2xl px-4 py-3 text-sm font-semibold text-ink", over ? "bg-expense-soft" : "bg-income-soft")}>{tip}</p>}
+        {debtNote && <p className="rounded-2xl bg-surface-muted px-4 py-3 text-sm font-semibold text-ink">{debtNote} <span className="font-medium text-ink-muted">Lunasin di Akun, menu Patungan.</span></p>}
         <div className="flex gap-2">
           <Button className="flex-1" onClick={onSpend}><Receipt className="h-4 w-4" /> Pengeluaran dadakan</Button>
           {budget === 0 && <Button variant="outline" onClick={onEdit}>Pasang budget</Button>}
         </div>
+        {savingsPanel}
       </div>
       <Panel title="Per jenis biaya">
         {money.byType.length === 0 ? (

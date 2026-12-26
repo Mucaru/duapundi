@@ -1,5 +1,6 @@
 import { db } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/client";
+import { SYNC_TABLES } from "./tables";
 import type { SyncQueueItem, SyncEntity, Budget } from "@/types";
 
 export const MAX_RETRY = 8;
@@ -8,15 +9,6 @@ export const MAX_RETRY = 8;
 function backoffMs(retryCount: number): number {
   return Math.min(2000 * 2 ** retryCount, 120_000);
 }
-
-const TABLES = {
-  transaction: "transactions",
-  category: "categories",
-  wallet: "wallets",
-  budget: "budgets",
-  trip: "trips",
-  trip_item: "trip_items",
-} as const;
 
 /** Tabel yang belum ada di server (migration belum dijalankan) → kapan
  *  boleh dicoba lagi. Bukan salah datanya, jadi gak ngabisin jatah retry. */
@@ -30,13 +22,13 @@ export function isMissingTableError(err: unknown): boolean {
 
 async function updateLocalTimestamp(entity: SyncEntity, id: string, updatedAt: string): Promise<void> {
   if (entity === "household") return;
-  await db.table(TABLES[entity]).update(id, { updated_at: updatedAt });
+  await db.table(SYNC_TABLES[entity]).update(id, { updated_at: updatedAt });
 }
 
 async function softDeleteOrphanLocal(entity: SyncEntity, id: string): Promise<void> {
   if (entity === "household") return;
   const now = new Date().toISOString();
-  await db.table(TABLES[entity]).update(id, { deleted_at: now, updated_at: now });
+  await db.table(SYNC_TABLES[entity]).update(id, { deleted_at: now, updated_at: now });
 }
 
 /**
@@ -50,7 +42,7 @@ async function softDeleteOrphanLocal(entity: SyncEntity, id: string): Promise<vo
  */
 async function processItem(item: SyncQueueItem): Promise<boolean> {
   const supabase = createClient();
-  const table = item.entity === "household" ? null : TABLES[item.entity];
+  const table = item.entity === "household" ? null : SYNC_TABLES[item.entity];
 
   if (!table) {
     // household belum ditangani sync engine — di luar scope MVP saat ini.
@@ -88,11 +80,12 @@ async function processItem(item: SyncQueueItem): Promise<boolean> {
             .maybeSingle();
 
           if (byId) {
-            await updateLocalTimestamp(
-              item.entity,
-              item.entity_id,
-              (byId as { updated_at: string }).updated_at
-            );
+            // Row-nya udah ada di server: kiriman kita yang lalu, atau
+            // transaksi rutin yang keduluan device lain (mungkin udah diedit
+            // / dihapus di sana). Server yang bener, kecuali masih ada
+            // perubahan lokal yang ngantre sesudah ini.
+            const queued = await db.sync_queue.where("entity_id").equals(item.entity_id).count();
+            if (queued <= 1) await db.table(table).put(byId);
             return true;
           }
 
@@ -314,7 +307,7 @@ export async function flushQueue(): Promise<{ processed: number; failed: number 
       await db.sync_queue.delete(item.id!);
       continue;
     }
-    const parentKey = item.entity === "trip_item" ? `trip:${item.payload.trip_id}` : null;
+    const parentKey = item.payload.trip_id ? `trip:${item.payload.trip_id}` : null;
     // Dianggap nunggu dulu; dicabut di bawah kalau push-nya sukses.
     if (item.operation === "create") waiting.add(key);
     if (parentKey && waiting.has(parentKey)) continue;

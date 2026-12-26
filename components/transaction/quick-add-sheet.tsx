@@ -1,14 +1,18 @@
 "use client";
 
 import { useState } from "react";
-import { ListPlus, Wallet as WalletIcon } from "lucide-react";
-import type { Category, TransactionType, Wallet } from "@/types";
+import { ListPlus, Repeat, Wallet as WalletIcon } from "lucide-react";
+import type { Category, RecurringRule, TransactionType, Wallet } from "@/types";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Numpad } from "./numpad";
 import { CategoryGrid, DatePills, TypeToggle, sortCategories } from "./form-parts";
 import { createTransactionLocal } from "@/lib/db/transactions";
-import { localISODate } from "@/lib/utils";
+import { createRecurringLocal } from "@/lib/db/recurring";
+import { FREQUENCY_LABELS } from "@/lib/recurring";
+import { splitFields, type SplitMember, type SplitValue } from "@/lib/split";
+import { cn, localISODate, shiftDays } from "@/lib/utils";
+import { SplitPicker } from "./split-picker";
 import { loadStreak, streakCheerLine } from "@/lib/streak";
 import { cheerMascot } from "@/components/mascot/mascot";
 
@@ -20,6 +24,7 @@ interface QuickAddSheetProps {
   activeWallet: Wallet | null; // akun aktif — transaksi baru SELALU masuk ke sini
   householdId: string;
   userId: string;
+  members: SplitMember[];
 }
 
 export function QuickAddSheet({
@@ -30,12 +35,15 @@ export function QuickAddSheet({
   activeWallet,
   householdId,
   userId,
+  members,
 }: QuickAddSheetProps) {
   const [type, setType] = useState<TransactionType>("expense");
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
   const [note, setNote] = useState("");
   const [date, setDate] = useState(() => localISODate());
+  const [repeat, setRepeat] = useState<RecurringRule["frequency"] | "">("");
+  const [split, setSplit] = useState<SplitValue | null>(null);
   const [saving, setSaving] = useState(false);
 
   const visibleCategories = sortCategories(categories, type);
@@ -45,6 +53,8 @@ export function QuickAddSheet({
     setAmount("");
     setNote("");
     setDate(localISODate());
+    setRepeat("");
+    setSplit(null);
   }
 
   async function handleSave() {
@@ -52,16 +62,31 @@ export function QuickAddSheet({
     setSaving(true);
 
     // Optimistic: tulis ke Dexie langsung. List baca via useLiveQuery.
-    await createTransactionLocal({
+    const base = {
       household_id: householdId,
       wallet_id: activeWallet.id,
       category_id: categoryId,
-      user_id: userId,
       amount: parseInt(amount, 10),
       type,
       note: note.trim() || null,
+    };
+    await createTransactionLocal({
+      ...base,
+      ...splitFields(split, base.amount, members, userId),
+      recorded_by: userId,
       date,
     });
+    // Yang barusan dicatat = kejadian pertama; otomatisnya mulai berikutnya.
+    if (repeat) {
+      await createRecurringLocal({
+        ...base,
+        user_id: userId,
+        frequency: repeat,
+        anchor_date: date,
+        active_from: shiftDays(date, 1),
+        is_active: true,
+      });
+    }
 
     setSaving(false);
     reset();
@@ -98,6 +123,7 @@ export function QuickAddSheet({
           onChange={(t) => {
             setType(t);
             setCategoryId(null);
+            setSplit(null);
           }}
         />
 
@@ -123,6 +149,29 @@ export function QuickAddSheet({
               <WalletIcon className="h-3.5 w-3.5" />
               {activeWallet.name}
             </span>
+          )}
+        </div>
+
+        <div className="mt-3 space-y-2">
+          <label className="flex min-h-14 items-center gap-2 rounded-2xl border border-border px-4 text-sm font-semibold text-ink">
+            <Repeat className="h-4 w-4 text-ink-muted" />
+            <span className="flex-1">Ulangi otomatis</span>
+            <select
+              value={repeat}
+              onChange={(e) => {
+                setRepeat(e.target.value as typeof repeat);
+                setSplit(null);
+              }}
+              className={cn("h-11 bg-surface text-right text-sm font-bold", repeat ? "text-primary" : "text-ink-muted")}
+            >
+              <option value="">Nggak</option>
+              {Object.entries(FREQUENCY_LABELS).map(([k, l]) => (
+                <option key={k} value={k}>{l}</option>
+              ))}
+            </select>
+          </label>
+          {type === "expense" && !repeat && (
+            <SplitPicker members={members} meId={userId} amount={parseInt(amount || "0", 10)} value={split} onChange={setSplit} />
           )}
         </div>
 

@@ -15,7 +15,7 @@ import { TripFormSheet } from "@/components/trip/trip-form-sheet";
 interface TripsViewProps {
   householdId: string;
   userId: string;
-  memberCount: number;
+  members: { id: string; name: string }[];
   categories: Category[];
   activeWallet: Wallet | null;
   openTripId: string | null;
@@ -44,13 +44,14 @@ export function TripsView(props: TripsViewProps) {
           categories={props.categories}
           activeWallet={props.activeWallet}
           userId={props.userId}
+          members={props.members}
           onBack={() => onOpenTrip(null)}
           onEdit={() => setForm("edit")}
           onOpenTx={props.onSelectTransaction}
         />
       ) : data.trips.length === 0 ? (
         <section className="theme-surface flex flex-col items-center rounded-[1.75rem] border border-border bg-surface px-6 py-12 text-center">
-          <Mascot className="h-28 w-28" mood="starry" lines={["Ke pantai yuk, banyak ikan!", "Aku boleh ikut gak?"]} />
+          <Mascot home className="h-28 w-28" mood="starry" lines={["Ke pantai yuk, banyak ikan!", "Aku boleh ikut gak?"]} />
           <h2 className="mt-4 font-display text-xl font-semibold text-ink">Mau liburan ke mana?</h2>
           <p className="mt-1 max-w-xs text-sm text-ink-muted">Susun acara tiap hari, atur budget, dan cek barang bawaan bareng pasangan.</p>
           <Button size="lg" className="mt-5" onClick={() => setForm("new")}><Plus className="h-5 w-5" /> Rencanain liburan</Button>
@@ -68,7 +69,7 @@ export function TripsView(props: TripsViewProps) {
           trip={form === "edit" && open ? open.trip : null}
           householdId={householdId}
           userId={props.userId}
-          defaultTravelers={props.memberCount}
+          defaultTravelers={props.members.length}
           onClose={() => setForm(null)}
           onSaved={(id) => {
             setForm(null);

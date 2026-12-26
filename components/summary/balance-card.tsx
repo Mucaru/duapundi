@@ -76,6 +76,7 @@ export function BalanceCard({
         lines={lines}
         fullness={streak?.todayCount ?? 0}
         listen
+        home
         bubble="left"
         className="absolute -top-9 right-2 z-10 h-[5.75rem] w-[5.75rem] sm:-top-11 sm:right-4 sm:h-28 sm:w-28"
       />

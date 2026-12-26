@@ -27,3 +27,26 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// Pengingat harian (dikirim /api/cron/reminder)
+self.addEventListener("push", (event) => {
+  const data = (event.data?.json() ?? {}) as { title?: string; body?: string };
+  event.waitUntil(
+    self.registration.showNotification(data.title ?? "Money Tracker", {
+      body: data.body,
+      icon: "/icons/icon-192.png",
+      badge: "/icons/icon-192.png",
+      tag: "reminder", // yang baru nimpa yang lama, gak numpuk
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((tabs) => {
+      const open = tabs[0];
+      return open ? open.focus() : self.clients.openWindow("/");
+    })
+  );
+});

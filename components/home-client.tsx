@@ -225,7 +225,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
               <TripsView
                 householdId={household.id}
                 userId={userId}
-                memberCount={members.length}
+                members={members}
                 categories={categories}
                 activeWallet={activeWallet}
                 openTripId={openTripId}
@@ -240,6 +240,10 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
                 userName={fallbackName}
                 userId={userId}
                 members={members}
+                categories={categories}
+                wallets={wallets}
+                activeWallet={activeWallet}
+                onSelectTransaction={setSelectedTransaction}
                 onOpenBudget={() => setBudgetSheetOpen(true)}
                 onOpenBulk={openBulk}
               />
@@ -257,6 +261,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
             open={addOpen}
             onOpenChange={setAddOpen}
             onSwitchToBulk={openBulk}
+            members={members}
             categories={categories}
             activeWallet={activeWallet}
             householdId={household.id}
@@ -274,6 +279,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
             transaction={selectedTransaction}
             categories={categories}
             userId={userId}
+            members={members}
             onClose={() => setSelectedTransaction(null)}
           />}
         </>

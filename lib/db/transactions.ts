@@ -28,6 +28,10 @@ interface CreateTransactionInput {
   type: "income" | "expense";
   note?: string | null;
   date: string;
+  is_shared?: boolean;
+  split_with?: Transaction["split_with"];
+  /** Yang nyatet, kalau beda sama yang bayar (user_id) */
+  recorded_by?: string;
 }
 
 export async function createTransactionLocal(
@@ -44,12 +48,12 @@ export async function createTransactionLocal(
     type: input.type,
     note: input.note ?? null,
     date: input.date,
-    is_shared: false,
-    split_with: null,
+    is_shared: input.is_shared ?? false,
+    split_with: input.split_with ?? null,
     created_at: now,
     updated_at: now, // akan ditimpa server saat sync sukses
     deleted_at: null,
-    edited_by_user_id: input.user_id,
+    edited_by_user_id: input.recorded_by ?? input.user_id,
   };
 
   await db.transaction("rw", db.transactions, db.sync_queue, async () => {
@@ -75,7 +79,7 @@ export async function updateTransactionLocal(
   patch: Partial<
     Pick<
       Transaction,
-      "amount" | "category_id" | "wallet_id" | "note" | "date" | "type"
+      "amount" | "category_id" | "wallet_id" | "note" | "date" | "type" | "user_id" | "is_shared" | "split_with"
     >
   >,
   editedByUserId: string

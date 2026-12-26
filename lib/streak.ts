@@ -1,3 +1,4 @@
+import { isAutoTransaction } from "@/lib/recurring";
 import { db } from "@/lib/db/schema";
 import { localISODate, shiftDays } from "@/lib/utils";
 
@@ -13,7 +14,8 @@ export interface StreakInfo {
   nextMilestone: number | null;
 }
 
-/** Streak SENGAJA lintas akun & filter — yang dirayain kebiasaannya.
+/** Streak SENGAJA lintas akun & filter — yang dirayain kebiasaannya,
+ *  jadi transaksi rutin (otomatis) gak dihitung.
  *  100% lokal (Dexie), gak nyentuh network. */
 export async function loadStreak(householdId: string, today = localISODate()): Promise<StreakInfo> {
   const since = shiftDays(today, -366);
@@ -21,7 +23,7 @@ export async function loadStreak(householdId: string, today = localISODate()): P
   await db.transactions
     .where("date")
     .between(since, today, true, true)
-    .filter((t) => t.household_id === householdId && t.deleted_at === null)
+    .filter((t) => t.household_id === householdId && t.deleted_at === null && !isAutoTransaction(t.id))
     .each((t) => {
       counts.set(t.date, (counts.get(t.date) ?? 0) + 1);
     });

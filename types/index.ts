@@ -129,12 +129,56 @@ export interface TripItem {
   deleted_at: string | null;
 }
 
+/** Uang yang udah disisihin buat trip. Cuma penanda, bukan transaksi. */
+export interface TripSaving {
+  id: string;
+  household_id: string;
+  trip_id: string;
+  user_id: string;
+  amount: number;
+  date: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+export interface RecurringRule {
+  id: string;
+  household_id: string;
+  wallet_id: string;
+  category_id: string;
+  user_id: string;
+  amount: number;
+  type: TransactionType;
+  note: string | null;
+  frequency: "weekly" | "monthly" | "yearly";
+  anchor_date: string; // patokan hari/tanggal
+  active_from: string; // jadwal sebelum ini gak dibikinin
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
+/** Pelunasan utang patungan. */
+export interface Settlement {
+  id: string;
+  household_id: string;
+  from_user_id: string;
+  to_user_id: string;
+  amount: number;
+  date: string;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+}
+
 /**
  * Outbox queue — cuma ada di local (Dexie), tidak ada di Supabase.
  * Ini "buku catatan perubahan" yang belum berhasil dikirim ke server.
  */
 export type SyncOperation = "create" | "update" | "delete";
-export type SyncEntity = "transaction" | "category" | "wallet" | "budget" | "trip" | "trip_item" | "household";
+export type SyncEntity = "transaction" | "category" | "wallet" | "budget" | "trip" | "trip_item" | "trip_saving" | "recurring" | "settlement" | "household";
 
 export interface SyncQueueItem {
   id?: number; // Dexie auto-increment

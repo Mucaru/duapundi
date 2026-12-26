@@ -1,10 +1,11 @@
 import { db } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/client";
 import { mergeRemoteRows } from "@/lib/sync/pull";
+import { EXTRA_ENTITIES, SYNC_TABLES } from "@/lib/sync/tables";
 import { isMissingTableError } from "@/lib/sync/push";
 
 export interface IntegrityReport {
-  entity: "transaction" | "category" | "wallet" | "budget" | "trip" | "trip_item";
+  entity: "transaction" | "category" | "wallet" | "budget" | (typeof EXTRA_ENTITIES)[number];
   localCount: number;
   serverCount: number;
   localOnlyPending: string[]; // ada lokal, gak ada server, TAPI masih di sync_queue — wajar, tinggal nunggu
@@ -78,16 +79,11 @@ export async function runIntegrityCheck(householdId: string): Promise<IntegrityR
       table: "budgets",
       localTable: db.budgets,
     },
-    {
-      entity: "trip" as const,
-      table: "trips",
-      localTable: db.trips,
-    },
-    {
-      entity: "trip_item" as const,
-      table: "trip_items",
-      localTable: db.trip_items,
-    },
+    ...EXTRA_ENTITIES.map((entity) => ({
+      entity,
+      table: SYNC_TABLES[entity],
+      localTable: db.table<{ id: string; deleted_at: string | null }, string>(SYNC_TABLES[entity]),
+    })),
   ];
 
   for (const cfg of configs) {

@@ -23,6 +23,9 @@ const ENTITY_LABEL: Record<string, string> = {
   budget: "Budget",
   trip: "Liburan",
   trip_item: "Isi liburan",
+  trip_saving: "Tabungan liburan",
+  recurring: "Transaksi rutin",
+  settlement: "Pelunasan patungan",
   household: "Household",
 };
 

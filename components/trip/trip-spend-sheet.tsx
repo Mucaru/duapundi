@@ -11,6 +11,8 @@ import { createTransactionLocal } from "@/lib/db/transactions";
 import { createTripItemsLocal, updateTripItemLocal } from "@/lib/db/trips";
 import { daysBetween, guessCategory, tripPhase } from "@/lib/trip";
 import { localISODate } from "@/lib/utils";
+import { SplitPicker } from "@/components/transaction/split-picker";
+import { splitFields, type SplitMember, type SplitValue } from "@/lib/split";
 import { Field, fieldClass, MoneyInput } from "./fields";
 
 interface TripSpendSheetProps {
@@ -19,15 +21,17 @@ interface TripSpendSheetProps {
   categories: Category[];
   activeWallet: Wallet | null;
   userId: string;
+  members: SplitMember[];
   onClose: () => void;
 }
 
 /** Bikin transaksi beneran di akun aktif, lalu ditautin ke rencana liburan. */
-export function TripSpendSheet({ trip, item, categories, activeWallet, userId, onClose }: TripSpendSheetProps) {
+export function TripSpendSheet({ trip, item, categories, activeWallet, userId, members, onClose }: TripSpendSheetProps) {
   const [title, setTitle] = useState(item?.title ?? "");
   const [amount, setAmount] = useState(item?.est_cost ?? 0);
   const [categoryId, setCategoryId] = useState(() => guessCategory(categories, item?.cost_type ?? "other"));
   const [date, setDate] = useState(() => localISODate());
+  const [split, setSplit] = useState<SplitValue | null>(null);
   const [saving, setSaving] = useState(false);
 
   const hint = !activeWallet
@@ -47,7 +51,8 @@ export function TripSpendSheet({ trip, item, categories, activeWallet, userId, o
       household_id: trip.household_id,
       wallet_id: activeWallet.id,
       category_id: categoryId,
-      user_id: userId,
+      ...splitFields(split, amount, members, userId),
+      recorded_by: userId,
       amount,
       type: "expense",
       note: `${title.trim()} · ${trip.name}`,
@@ -96,6 +101,7 @@ export function TripSpendSheet({ trip, item, categories, activeWallet, userId, o
               </span>
             )}
           </div>
+          <SplitPicker members={members} meId={userId} amount={amount} value={split} onChange={setSplit} />
           <Button size="lg" className="w-full" disabled={Boolean(hint) || saving} onClick={save}>
             {hint ?? "Simpan ke Riwayat"}
           </Button>

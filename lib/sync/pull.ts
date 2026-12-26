@@ -1,17 +1,8 @@
 import { db } from "@/lib/db/schema";
 import { createClient } from "@/lib/supabase/client";
-import type { Transaction, Category, Wallet, Budget, Trip, TripItem } from "@/types";
+import { EXTRA_ENTITIES, SYNC_TABLES, type SyncedEntity } from "./tables";
+import type { Transaction, Category, Wallet, Budget } from "@/types";
 
-const LOCAL_TABLES = {
-  transaction: "transactions",
-  category: "categories",
-  wallet: "wallets",
-  budget: "budgets",
-  trip: "trips",
-  trip_item: "trip_items",
-} as const;
-
-type SyncedEntity = keyof typeof LOCAL_TABLES;
 interface SyncedRow {
   id: string;
   updated_at: string;
@@ -30,7 +21,7 @@ interface SyncedRow {
  */
 export async function mergeRemoteRows(entity: SyncedEntity, rows: SyncedRow[]): Promise<void> {
   if (rows.length === 0) return;
-  const table = db.table<SyncedRow, string>(LOCAL_TABLES[entity]);
+  const table = db.table<SyncedRow, string>(SYNC_TABLES[entity]);
   await db.transaction("rw", table, db.sync_queue, async () => {
     const queued = await db.sync_queue.where("entity").equals(entity).toArray();
     const pending = new Set(queued.map((i) => i.entity_id));
@@ -50,8 +41,6 @@ export const mergeRemoteTransaction = (r: Transaction) => mergeRemoteRows("trans
 export const mergeRemoteCategory = (r: Category) => mergeRemoteRows("category", [r]);
 export const mergeRemoteWallet = (r: Wallet) => mergeRemoteRows("wallet", [r]);
 export const mergeRemoteBudget = (r: Budget) => mergeRemoteRows("budget", [r]);
-export const mergeRemoteTrip = (r: Trip) => mergeRemoteRows("trip", [r]);
-export const mergeRemoteTripItem = (r: TripItem) => mergeRemoteRows("trip_item", [r]);
 
 export function subscribeRealtime(householdId: string): () => void {
   const supabase = createClient();
@@ -112,24 +101,25 @@ export function subscribeRealtime(householdId: string): () => void {
     )
     .subscribe();
 
-  // Channel TERPISAH: kalau tabel trip belum ada / belum masuk publication,
-  // Realtime nolak satu channel penuh — jangan sampai transaksi ikut mati.
-  const filter = `household_id=eq.${householdId}`;
-  const tripChannel = supabase
-    .channel(`household:${householdId}:trips`)
-    .on("postgres_changes", { event: "*", schema: "public", table: "trips", filter }, (payload) => {
-      const row = payload.new as Trip | undefined;
-      if (row?.id) void mergeRemoteTrip(row);
-    })
-    .on("postgres_changes", { event: "*", schema: "public", table: "trip_items", filter }, (payload) => {
-      const row = payload.new as TripItem | undefined;
-      if (row?.id) void mergeRemoteTripItem(row);
-    })
-    .subscribe();
+  // Channel TERPISAH per fitur: kalau tabelnya belum ada / belum masuk
+  // publication, Realtime nolak satu channel penuh — transaksi jangan ikut mati.
+  const extras = EXTRA_ENTITIES.map((entity) =>
+    supabase
+      .channel(`household:${householdId}:${entity}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: SYNC_TABLES[entity], filter: `household_id=eq.${householdId}` },
+        (payload) => {
+          const row = payload.new as SyncedRow | undefined;
+          if (row?.id) void mergeRemoteRows(entity, [row]);
+        }
+      )
+      .subscribe()
+  );
 
   return () => {
     supabase.removeChannel(channel);
-    supabase.removeChannel(tripChannel);
+    extras.forEach((c) => supabase.removeChannel(c));
   };
 }
 
@@ -173,7 +163,7 @@ async function reconcileGroup(
 ): Promise<void> {
   const since = localStorage.getItem(storageKey);
   const results = await Promise.all(
-    entities.map((e) => fetchChanged(LOCAL_TABLES[e], householdId, since))
+    entities.map((e) => fetchChanged(SYNC_TABLES[e], householdId, since))
   );
 
   let max = since;
@@ -188,13 +178,12 @@ async function reconcileGroup(
  * Dipanggil tiap kali app kembali online: event yang terjadi pas device
  * offline gak pernah sampai lewat Realtime, jadi harus di-pull manual.
  *
- * Tabel trip punya checkpoint sendiri: kalau tabelnya baru ada belakangan
- * (atau error), trip lama gak kelewat & transaksi gak ikut ketahan.
+ * Tabel tambahan punya checkpoint sendiri: kalau tabelnya baru ada belakangan
+ * (atau error), data lamanya gak kelewat & transaksi gak ikut ketahan.
  */
 export async function reconcileAll(householdId: string): Promise<void> {
   await Promise.all([
     reconcileGroup(householdId, `last_reconcile:${householdId}`, ["transaction", "category", "wallet", "budget"]),
-    reconcileGroup(householdId, `last_reconcile:trips:${householdId}`, ["trip"]),
-    reconcileGroup(householdId, `last_reconcile:trip_items:${householdId}`, ["trip_item"]),
+    ...EXTRA_ENTITIES.map((e) => reconcileGroup(householdId, `last_reconcile:${SYNC_TABLES[e]}:${householdId}`, [e])),
   ]);
 }

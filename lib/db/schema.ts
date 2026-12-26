@@ -8,6 +8,9 @@ import type {
   Budget,
   Trip,
   TripItem,
+  TripSaving,
+  RecurringRule,
+  Settlement,
   SyncQueueItem,
 } from "@/types";
 
@@ -35,6 +38,9 @@ export class MoneyTrackerDB extends Dexie {
   budgets!: EntityTable<Budget, "id">;
   trips!: EntityTable<Trip, "id">;
   trip_items!: EntityTable<TripItem, "id">;
+  trip_savings!: EntityTable<TripSaving, "id">;
+  recurring_rules!: EntityTable<RecurringRule, "id">;
+  settlements!: EntityTable<Settlement, "id">;
   sync_queue!: EntityTable<SyncQueueItem, "id">;
 
   constructor() {
@@ -72,6 +78,13 @@ export class MoneyTrackerDB extends Dexie {
     this.version(4).stores({
       trips: "id, household_id",
       trip_items: "id, household_id, trip_id",
+    });
+
+    // v5: transaksi rutin, tabungan liburan, pelunasan patungan.
+    this.version(5).stores({
+      trip_savings: "id, household_id, trip_id",
+      recurring_rules: "id, household_id",
+      settlements: "id, household_id",
     });
   }
 }

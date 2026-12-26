@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { getRoaming, subscribeRoaming } from "@/lib/roam";
 import { useTheme } from "@/hooks/use-theme";
 import type { ThemeId } from "@/lib/theme/themes";
 import { cn } from "@/lib/utils";
@@ -132,6 +133,8 @@ interface MascotProps {
   greet?: string;
   /** 0–3: seberapa gembul pipinya (jumlah catatan hari ini) */
   fullness?: number;
+  /** Ini "rumah"-nya Cemong: ngilang selama dia jalan-jalan */
+  home?: boolean;
   /** Lagi jalan: badan goyang kiri-kanan */
   walking?: boolean;
   /** Hadap sebaliknya (gambarnya aja, omongan tetap kebaca) */
@@ -151,11 +154,13 @@ export function Mascot({
   themeOverride,
   greet,
   fullness = 0,
+  home = false,
   walking = false,
   flip = false,
 }: MascotProps) {
   const { theme: activeTheme } = useTheme();
   const theme = themeOverride ?? activeTheme;
+  const away = useSyncExternalStore(subscribeRoaming, getRoaming, () => false) && home;
   const rootRef = useRef<HTMLDivElement>(null);
   const [reaction, setReaction] = useState<Reaction>(null);
   const [tempMood, setTempMood] = useState<MascotMood | null>(null);
@@ -423,7 +428,8 @@ export function Mascot({
       ref={rootRef}
       data-mood={effectiveMood}
       className={cn(
-        "mascot relative select-none",
+        "mascot relative select-none transition-opacity duration-300",
+        away && "invisible opacity-0",
         !interactive && !track && "is-still",
         reaction && `is-${reaction}`,
         walking && "is-walking",

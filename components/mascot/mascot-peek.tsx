@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { isRoamEnabled } from "@/lib/roam";
+import { isRoamEnabled, ROAM_CALL_EVENT, setRoaming } from "@/lib/roam";
 import { cn } from "@/lib/utils";
-import { MASCOT_EVENT, Mascot, PEP_LINES, type CheerDetail } from "./mascot";
+import { MASCOT_EVENT, Mascot, PEP_LINES, type CheerDetail, type MascotMood } from "./mascot";
 
-const FIRST_STROLL_MS = 15_000;
-const STROLL_EVERY_MS = 55_000;
+const FIRST_STROLL_MS = 7_000;
+const STROLL_EVERY_MS = 45_000;
 const WALK_MS = 5200;
 const STOP_MS = 5600;
 const CAT_W = 76;
+const SIDEBAR_W = 256; // SideNav (lg:w-64)
+const STOP_MOODS: MascotMood[] = ["determined", "starry", "wink", "laugh", "love"];
 
 interface Stroll {
   id: number;
@@ -17,10 +19,11 @@ interface Stroll {
   dir: 1 | -1;
   walking: boolean;
   line?: string;
+  mood: MascotMood;
 }
 
 /**
- * Cemong di luar Beranda, nongkrong di atas nav bawah:
+ * Cemong keluyuran di bawah layar (HP: di atas nav), di semua tab:
  * - nongol tiap transaksi kesimpen kalau maskot utama lagi gak keliatan
  * - sesekali jalan-jalan lewat, berhenti, nyemangatin, lalu pergi lagi.
  *   Gak muncul pas lagi ngetik / ada sheet kebuka, dan bisa dimatiin.
@@ -62,51 +65,60 @@ export function MascotPeek({ onHome }: { onHome: boolean }) {
       return (
         isRoamEnabled() &&
         !document.hidden &&
-        !window.matchMedia("(min-width: 1024px)").matches && // desktop: ada di sidebar
         !window.matchMedia("(prefers-reduced-motion: reduce)").matches &&
         !document.querySelector('[role="dialog"]') &&
-        !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) &&
-        !(onHome && window.scrollY < 140)
+        !(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)
       );
     }
 
     function start() {
-      if (!canStroll()) return wait(STROLL_EVERY_MS / 2, start);
-      const w = window.innerWidth;
+      if (canStroll()) go();
+      else wait(8000, start);
+    }
+
+    function go() {
+      if (strolling.current) return;
+      timers.forEach((t) => window.clearTimeout(t));
+      timers.clear();
+      const w = window.innerWidth - (window.matchMedia("(min-width: 1024px)").matches ? SIDEBAR_W : 0);
       const dir = Math.random() < 0.5 ? 1 : -1;
       const from = dir === 1 ? -CAT_W : w;
       const to = dir === 1 ? w : -CAT_W;
       // Berhenti agak ke tengah biar gelembung omongannya gak kepotong
       const stop = w * (0.3 + Math.random() * 0.4) - CAT_W / 2;
-      const base = { id: Date.now(), dir } as const;
+      const base = { id: Date.now(), dir, mood: STOP_MOODS[Math.floor(Math.random() * STOP_MOODS.length)] } as const;
       const line = PEP_LINES[Math.floor(Math.random() * PEP_LINES.length)];
 
       strolling.current = true;
+      setRoaming(true);
       setStroll({ ...base, x: from, walking: true });
       wait(60, () => setStroll({ ...base, x: stop, walking: true }));
       wait(60 + WALK_MS, () => setStroll({ ...base, x: stop, walking: false, line }));
       wait(60 + WALK_MS + STOP_MS, () => setStroll({ ...base, x: to, walking: true }));
       wait(60 + WALK_MS * 2 + STOP_MS, () => {
         strolling.current = false;
+        setRoaming(false);
         setStroll(null);
         wait(STROLL_EVERY_MS, start);
       });
     }
 
     wait(FIRST_STROLL_MS, start);
+    window.addEventListener(ROAM_CALL_EVENT, go);
     return () => {
+      window.removeEventListener(ROAM_CALL_EVENT, go);
       timers.forEach((t) => window.clearTimeout(t));
       strolling.current = false;
-      setStroll(null);
+      setRoaming(false);
     };
-  }, [onHome]);
+  }, []);
 
   const aboveNav = "bottom-[calc(max(0.75rem,env(safe-area-inset-bottom,0px))+4.1rem)]";
 
   return (
     <>
       {stroll && (
-        <div className={cn("pointer-events-none fixed inset-x-0 z-30 h-44 overflow-hidden lg:hidden", aboveNav)}>
+        <div className={cn("pointer-events-none fixed inset-x-0 z-30 h-44 overflow-hidden lg:left-64", aboveNav, "lg:bottom-1")}>
           <div
             key={stroll.id}
             className="absolute bottom-0 left-0 will-change-transform"
@@ -117,7 +129,7 @@ export function MascotPeek({ onHome }: { onHome: boolean }) {
           >
             <Mascot
               className="pointer-events-auto h-[4.75rem] w-[4.75rem]"
-              mood={stroll.line ? "determined" : "happy"}
+              mood={stroll.line ? stroll.mood : "happy"}
               walking={stroll.walking}
               flip={stroll.dir === 1}
               greet={stroll.line}

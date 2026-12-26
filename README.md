@@ -55,6 +55,7 @@ supabase/migrations/0002_household_invite.sql
 supabase/migrations/0005_leave_household.sql
 supabase/migrations/0008_budgets_deleted_at.sql
 supabase/migrations/0009_trips.sql
+supabase/migrations/0010_rutin_tabungan_patungan_pengingat.sql
 ```
 
 > Migration `0003` dan `0004` (enable Realtime) **gak bisa** dijalankan lewat SQL Editor — role default gak punya privilege `ALTER PUBLICATION`. Aktifkan manual lewat **Supabase Dashboard → Database → Replication**, toggle tabel `transactions` dan `categories`.

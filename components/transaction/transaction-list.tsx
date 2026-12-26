@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
-import { CloudOff } from "lucide-react";
+import { CloudOff, Repeat, Users } from "lucide-react";
 import { db } from "@/lib/db/schema";
 import { listRecentTransactions, listTransactions } from "@/lib/db/transactions";
+import { isAutoTransaction } from "@/lib/recurring";
 import { formatIDR, localISODate, parseLocalDate, shiftDays, cn } from "@/lib/utils";
 import type { Category, Transaction, Wallet } from "@/types";
 import { CategoryBadge } from "./form-parts";
@@ -45,6 +46,8 @@ export function TransactionRow({ tx, category, memberLabel, walletLabel, pending
         <p className="truncate text-sm font-semibold text-ink">{category?.name ?? "Tanpa kategori"}</p>
         <div className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
           {tx.note ? <span className="truncate">{tx.note}</span> : null}
+          {isAutoTransaction(tx.id) && <Repeat className="h-3 w-3 shrink-0" aria-label="Transaksi rutin" />}
+          {tx.is_shared && <Users className="h-3 w-3 shrink-0" aria-label="Patungan" />}
           {memberLabel && (
             <span className="shrink-0 rounded-md bg-surface-muted px-1.5 py-px text-[10px] font-semibold">{memberLabel}</span>
           )}
@@ -167,7 +170,7 @@ export function TransactionList({
     const isFiltered = Boolean(q || categoryId || userFilter);
     return (
       <div className="flex flex-col items-center px-6 py-12 text-center">
-        <Mascot className="h-24 w-24" mood={isFiltered ? "calm" : "sleepy"} bubble="top" track={false} />
+        <Mascot home className="h-24 w-24" mood={isFiltered ? "calm" : "sleepy"} bubble="top" track={false} />
         <p className="mt-3 font-display text-lg font-semibold text-ink">
           {isFiltered ? "Gak ketemu" : "Masih kosong"}
         </p>
