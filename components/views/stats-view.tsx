@@ -9,7 +9,6 @@ import { cn, formatIDR, formatIDRShort, localISODate, parseLocalDate } from "@/l
 import { CategoryBadge, TypeToggle } from "@/components/transaction/form-parts";
 import { DATE_RANGE_LABELS, dateRangeToBounds, type DateRangeFilter } from "@/components/transaction/transaction-filters";
 import { useBudgetStatus } from "@/hooks/use-budget-alerts";
-import { PageHeader } from "./page-header";
 import { Panel } from "./home-view";
 
 interface StatsViewProps {
@@ -91,8 +90,6 @@ export function StatsView(props: StatsViewProps) {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Statistik" subtitle={props.activeWallet ? `Akun ${props.activeWallet.name}` : undefined} />
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex gap-1.5">
           {(Object.keys(DATE_RANGE_LABELS) as DateRangeFilter[]).map((key) => (
@@ -114,7 +111,7 @@ export function StatsView(props: StatsViewProps) {
         </div>
       </div>
 
-      <div className="grid gap-5 lg:grid-cols-2 lg:items-start">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
         <div className="space-y-5">
           {/* Hero number */}
           <section className="theme-surface rounded-[1.75rem] border border-border bg-surface p-5">
@@ -147,7 +144,7 @@ export function StatsView(props: StatsViewProps) {
                 )}
               </p>
             )}
-            {props.dateRange !== "all" && (
+            {props.dateRange !== "all" && total > 0 && (
               <DailyChart
                 tx={ofType.map((t) => ({ date: t.date, amount: t.amount }))}
                 from={from!}

@@ -24,6 +24,7 @@ import { greetingForHour } from "@/lib/utils";
 const loadHistory = () => import("@/components/views/history-view");
 const loadStats = () => import("@/components/views/stats-view");
 const loadProfile = () => import("@/components/views/profile-view");
+const loadTrips = () => import("@/components/views/trips-view");
 const loadBulk = () => import("@/components/transaction/bulk-add-sheet");
 const loadDetail = () => import("@/components/transaction/transaction-detail-sheet");
 const loadBudget = () => import("@/components/budget/budget-manager-sheet");
@@ -31,6 +32,7 @@ const loadBudget = () => import("@/components/budget/budget-manager-sheet");
 const HistoryView = dynamic(() => loadHistory().then((m) => m.HistoryView), { ssr: false });
 const StatsView = dynamic(() => loadStats().then((m) => m.StatsView), { ssr: false });
 const ProfileView = dynamic(() => loadProfile().then((m) => m.ProfileView), { ssr: false });
+const TripsView = dynamic(() => loadTrips().then((m) => m.TripsView), { ssr: false });
 const BulkAddSheet = dynamic(() => loadBulk().then((m) => m.BulkAddSheet), { ssr: false });
 const TransactionDetailSheet = dynamic(() => loadDetail().then((m) => m.TransactionDetailSheet), { ssr: false });
 const BudgetManagerSheet = dynamic(() => loadBudget().then((m) => m.BudgetManagerSheet), { ssr: false });
@@ -38,13 +40,20 @@ const BudgetManagerSheet = dynamic(() => loadBudget().then((m) => m.BudgetManage
 function usePreloadWhenIdle() {
   useEffect(() => {
     const id = window.setTimeout(() => {
-      for (const load of [loadHistory, loadStats, loadProfile, loadDetail, loadBulk, loadBudget]) {
+      for (const load of [loadHistory, loadStats, loadTrips, loadProfile, loadDetail, loadBulk, loadBudget]) {
         load().catch(() => {}); // offline: dicoba lagi pas beneran dibuka
       }
     }, 2500);
     return () => window.clearTimeout(id);
   }, []);
 }
+
+const TITLES: Record<Exclude<AppTab, "home">, string> = {
+  history: "Riwayat",
+  stats: "Statistik",
+  trips: "Liburan",
+  profile: "Akun",
+};
 
 interface HomeClientProps {
   fallbackName: string;
@@ -62,6 +71,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
   const [selectedTransaction, setSelectedTransaction] = useState<Transaction | null>(null);
   const [budgetSheetOpen, setBudgetSheetOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [openTripId, setOpenTripId] = useState<string | null>(null);
   const [bulkOpen, setBulkOpen] = useState(false);
 
   // Akun (dompet) aktif — transaksi baru & riwayat SELALU scoped ke sini.
@@ -104,6 +114,17 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
   }
 
+  /** Dari nav: Liburan selalu mulai dari daftarnya. */
+  function navTab(next: AppTab) {
+    setOpenTripId(null);
+    goTab(next);
+  }
+
+  function openTrip(id: string | null) {
+    setOpenTripId(id);
+    goTab("trips");
+  }
+
   function openBulk() {
     setAddOpen(false);
     setBulkOpen(true);
@@ -115,7 +136,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
 
       <SideNav
         tab={tab}
-        onTabChange={goTab}
+        onTabChange={navTab}
         onAdd={() => setAddOpen(true)}
         onBulkAdd={openBulk}
         householdName={household.name}
@@ -125,17 +146,34 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
         <div className="mx-auto w-full max-w-2xl px-4 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 lg:max-w-5xl lg:px-10 lg:pt-8">
           {/* Top bar: sapaan + akun aktif + status sinkron */}
           <div className="flex items-center justify-between gap-3 py-2">
-            <div className="min-w-0">
-              <p className="text-xs font-semibold text-ink-muted">{greetingForHour()},</p>
-              <p className="truncate font-display text-xl font-semibold leading-tight text-ink">{fallbackName}</p>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => goTab("profile")}
+                aria-label="Buka Akun"
+                aria-current={tab === "profile" ? "page" : undefined}
+                className="tap-feedback flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary font-display text-lg font-bold text-primary-foreground lg:hidden"
+              >
+                {fallbackName.charAt(0).toUpperCase()}
+              </button>
+              {tab === "home" ? (
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-ink-muted">{greetingForHour()},</p>
+                  <p className="truncate font-display text-xl font-semibold leading-tight text-ink">{fallbackName}</p>
+                </div>
+              ) : tab === "trips" && openTripId ? (
+                <p className="truncate font-display text-2xl font-semibold text-ink">{TITLES.trips}</p>
+              ) : (
+                <h1 className="truncate font-display text-2xl font-semibold text-ink lg:text-[2rem]">{TITLES[tab]}</h1>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
-              <WalletSwitcher active={activeWallet} wallets={visibleWallets} onSwitch={setActive} />
+              {tab !== "profile" && <WalletSwitcher active={activeWallet} wallets={visibleWallets} onSwitch={setActive} />}
               <SyncStatusBadge householdId={household.id} compact />
             </div>
           </div>
 
-          <div key={tab} className="animate-enter">
+          <div key={tab} className={tab === "home" ? "animate-enter" : "animate-enter pt-3"}>
             {tab === "home" && (
               <HomeView
                 householdId={household.id}
@@ -151,6 +189,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
                 onGoHistory={() => goTab("history")}
                 onGoStats={() => goTab("stats")}
                 onAdd={() => setAddOpen(true)}
+                onOpenTrip={openTrip}
               />
             )}
             {tab === "history" && (
@@ -182,6 +221,18 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
                 onOpenBudget={() => setBudgetSheetOpen(true)}
               />
             )}
+            {tab === "trips" && userId && (
+              <TripsView
+                householdId={household.id}
+                userId={userId}
+                memberCount={members.length}
+                categories={categories}
+                activeWallet={activeWallet}
+                openTripId={openTripId}
+                onOpenTrip={openTrip}
+                onSelectTransaction={setSelectedTransaction}
+              />
+            )}
             {tab === "profile" && userId && (
               <ProfileView
                 householdId={household.id}
@@ -198,7 +249,7 @@ export function HomeClient({ fallbackName }: HomeClientProps) {
       </main>
 
       <MascotPeek onHome={tab === "home"} />
-      <BottomNav tab={tab} onTabChange={goTab} onAdd={() => setAddOpen(true)} />
+      <BottomNav tab={tab} onTabChange={navTab} onAdd={() => setAddOpen(true)} />
 
       {userId && (
         <>

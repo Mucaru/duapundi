@@ -13,6 +13,7 @@ Dibangun sebagai proyek personal (bukan demo/challenge) — dipakai beneran seha
 - Kategori custom (income/expense), favorit buat quick-add, bisa dihapus
 - Riwayat transaksi dengan filter tanggal & kategori
 - Ringkasan saldo bulan berjalan + streak pencatatan
+- Rencana liburan: itinerary per hari, budget vs pengeluaran asli, daftar barang bawaan, kartu hitung mundur di Beranda
 - PIN lock app-level (opsional) — diminta ulang tiap kali app dibuka/di-resume
 - Installable sebagai PWA (icon, splash, standalone mode)
 - Real-time sync antar device lewat Supabase Realtime
@@ -52,6 +53,8 @@ Jalankan migration SQL di **Supabase Dashboard → SQL Editor**, urut sesuai nom
 supabase/migrations/0001_init.sql
 supabase/migrations/0002_household_invite.sql
 supabase/migrations/0005_leave_household.sql
+supabase/migrations/0008_budgets_deleted_at.sql
+supabase/migrations/0009_trips.sql
 ```
 
 > Migration `0003` dan `0004` (enable Realtime) **gak bisa** dijalankan lewat SQL Editor — role default gak punya privilege `ALTER PUBLICATION`. Aktifkan manual lewat **Supabase Dashboard → Database → Replication**, toggle tabel `transactions` dan `categories`.

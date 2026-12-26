@@ -5,6 +5,7 @@ import { ArrowRight } from "lucide-react";
 import { listTransactions } from "@/lib/db/transactions";
 import type { Category, Transaction, Wallet } from "@/types";
 import { formatIDR, formatIDRShort, localISODate, parseLocalDate } from "@/lib/utils";
+import { TripHomeCard } from "@/components/trip/trip-home-card";
 import { StreakCard } from "@/components/summary/streak-card";
 import { useStreak } from "@/hooks/use-streak";
 import { BalanceCard } from "@/components/summary/balance-card";
@@ -27,6 +28,7 @@ interface HomeViewProps {
   onGoHistory: () => void;
   onGoStats: () => void;
   onAdd: () => void;
+  onOpenTrip: (id: string) => void;
 }
 
 export function HomeView(props: HomeViewProps) {
@@ -36,7 +38,7 @@ export function HomeView(props: HomeViewProps) {
   const streak = useStreak(householdId);
 
   return (
-    <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start xl:gap-6">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start xl:gap-6">
       <div className="space-y-5 pt-8 sm:pt-10">
         <BalanceCard
           householdId={householdId}
@@ -47,6 +49,8 @@ export function HomeView(props: HomeViewProps) {
           tx={tx}
           streak={streak}
         />
+
+        <TripHomeCard householdId={householdId} onOpen={props.onOpenTrip} />
 
         <StreakCard streak={streak} onAdd={props.onAdd} />
 
@@ -208,9 +212,9 @@ function Insights({ tx, dateRange }: { tx: Transaction[] | undefined; dateRange:
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-2.5">
+    <div className="theme-surface grid grid-cols-2 gap-px overflow-hidden rounded-[1.75rem] border border-border bg-border">
       {items.map((it) => (
-        <div key={it.label} className="theme-surface rounded-[1.35rem] border border-border bg-surface px-4 py-3.5">
+        <div key={it.label} className="bg-surface px-4 py-3">
           <p className="text-[11px] font-semibold text-ink-muted">{it.label}</p>
           <p className="mt-1 truncate font-display text-lg font-semibold tabular-nums text-ink">{it.value}</p>
         </div>

@@ -55,7 +55,11 @@ export async function deleteTripLocal(id: string): Promise<void> {
 }
 
 export async function createTripItemsLocal(inputs: TripItemInput[]): Promise<TripItem[]> {
-  const rows = inputs.map((i): TripItem => ({ ...i, ...meta() }));
+  // Selisih 1 ms per item: urutan tampil = urutan daftar aslinya.
+  const base = Date.now();
+  const rows = inputs.map(
+    (input, i): TripItem => ({ ...input, ...meta(), created_at: new Date(base + i).toISOString() })
+  );
   await write(rows.map((row) => ({ entity: "trip_item" as const, operation: "create" as const, row })));
   return rows;
 }

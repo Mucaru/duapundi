@@ -1,15 +1,16 @@
 "use client";
 
-import { House, ReceiptText, ChartNoAxesColumn, CircleUserRound, Plus, ListPlus } from "lucide-react";
+import { House, ReceiptText, ChartNoAxesColumn, CircleUserRound, Palmtree, Plus, ListPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Mascot } from "@/components/mascot/mascot";
 
-export type AppTab = "home" | "history" | "stats" | "profile";
+export type AppTab = "home" | "history" | "stats" | "trips" | "profile";
 
 const TABS: { id: AppTab; label: string; icon: typeof House }[] = [
   { id: "home", label: "Beranda", icon: House },
   { id: "history", label: "Riwayat", icon: ReceiptText },
   { id: "stats", label: "Statistik", icon: ChartNoAxesColumn },
+  { id: "trips", label: "Liburan", icon: Palmtree },
   { id: "profile", label: "Akun", icon: CircleUserRound },
 ];
 
@@ -26,9 +27,12 @@ interface NavProps {
  */
 export function BottomNav({ tab, onTabChange, onAdd }: NavProps) {
   const left = TABS.slice(0, 2);
-  const right = TABS.slice(2);
+  const right = TABS.slice(2, 4); // Akun ada di avatar kiri atas
 
   return (
+    <>
+    {/* Konten memudar di belakang nav, gak nongol kepotong di bawahnya */}
+    <div aria-hidden="true" className="pointer-events-none fixed inset-x-0 bottom-0 z-20 h-28 bg-gradient-to-t from-background via-background/80 to-transparent lg:hidden" />
     <nav
       aria-label="Navigasi utama"
       // Offset pakai bottom (bukan padding) sesuai panduan edge-to-edge
@@ -58,6 +62,7 @@ export function BottomNav({ tab, onTabChange, onAdd }: NavProps) {
         ))}
       </div>
     </nav>
+    </>
   );
 }
 

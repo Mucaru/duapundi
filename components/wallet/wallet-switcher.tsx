@@ -25,7 +25,7 @@ export function WalletSwitcher({ active, wallets, onSwitch }: WalletSwitcherProp
           className="tap-feedback flex h-9 max-w-[11rem] items-center gap-1.5 rounded-full bg-surface-muted px-3 text-xs font-bold text-ink"
         >
           <WalletIcon className="h-3.5 w-3.5 text-primary" />
-          {active.name}
+          <span className="truncate">{active.name}</span>
           {wallets.length > 1 && <ChevronDown className="h-3.5 w-3.5 text-ink-muted" />}
         </button>
       </SheetTrigger>

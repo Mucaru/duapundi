@@ -281,3 +281,12 @@ Masalah dilaporkan: sering salah masukin transaksi ke dompet yang salah karena t
 ### Filter Dirapiin
 - Row wallet filter dihapus (udah jadi konsep akun aktif, redundan)
 - Restrukturisasi pakai section label ("Periode", "Dicatat oleh", "Kategori") + komponen `Chip` reusable
+
+## 🌴 Liburan + App Lebih Ringan
+
+- Tab **Liburan**: itinerary per hari, budget, daftar bawaan. Pengeluaran masuk ke `transactions` biasa, item trip cuma nyimpen `transaction_id`.
+- `day_index` (bukan tanggal), jadi geser tanggal trip gak ngerusak rencana.
+- ⚠️ **Wajib jalanin `0009_trips.sql`** biar liburan sinkron antar device. Sebelum itu data aman di device & kekirim otomatis nanti; transaksi gak keganggu (channel realtime & checkpoint terpisah).
+- 🐛 Merge data server sekarang per batch + per halaman (dulu satu-satu & berhenti di 1.000 baris).
+- 🐛 Update gak boleh nyalip create yang belum sukses, dulu bikin data lokal ikut ditombstone.
+- Akun pindah ke avatar kiri atas di HP.

@@ -9,7 +9,6 @@ import { cn, formatIDR } from "@/lib/utils";
 import { TransactionList } from "@/components/transaction/transaction-list";
 import { TransactionFilterSheet } from "@/components/transaction/transaction-filter-sheet";
 import { DATE_RANGE_LABELS, dateRangeToBounds, type DateRangeFilter } from "@/components/transaction/transaction-filters";
-import { PageHeader } from "./page-header";
 
 interface HistoryViewProps {
   householdId: string;
@@ -53,8 +52,6 @@ export function HistoryView(props: HistoryViewProps) {
 
   return (
     <div>
-      <PageHeader title="Riwayat" subtitle={props.activeWallet ? `Akun ${props.activeWallet.name}` : undefined} />
-
       <div className="sticky top-0 z-20 -mx-4 bg-background/85 px-4 pb-3 pt-2 backdrop-blur-md sm:-mx-6 sm:px-6">
         <div className="flex gap-2">
           <label className="theme-surface flex h-11 flex-1 items-center gap-2 rounded-2xl border border-border bg-surface px-3.5 focus-within:border-primary">

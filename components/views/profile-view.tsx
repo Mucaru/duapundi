@@ -17,14 +17,12 @@ import { CategoryManagerSheet } from "@/components/category/category-manager-she
 import { WalletManagerSheet } from "@/components/wallet/wallet-manager-sheet";
 import { PinSettingsSheet } from "@/components/pin/pin-settings-sheet";
 import { InviteSheet } from "@/components/household/invite-sheet";
-import { SyncStatusBadge } from "@/components/layout/sync-status-badge";
 import { Mascot } from "@/components/mascot/mascot";
 import { signOut } from "@/actions/auth";
 import { THEMES, type ThemeId } from "@/lib/theme/themes";
 import { useTheme } from "@/hooks/use-theme";
 import { isRoamEnabled, setRoamEnabled } from "@/lib/roam";
 import { cn } from "@/lib/utils";
-import { PageHeader } from "./page-header";
 
 type ActiveSheet = "category" | "wallet" | "pin" | "invite" | null;
 
@@ -70,8 +68,6 @@ export function ProfileView({
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Akun" right={<SyncStatusBadge householdId={householdId} />} />
-
       <section className="theme-card-shell shadow-lift relative flex items-center gap-4 overflow-hidden rounded-[2rem] p-5 sm:p-6">
         <Mascot className="h-24 w-24 shrink-0 sm:h-28 sm:w-28" mood="happy" bubble="right" lines={[`Hai ${userName}!`, "Aku Cemong, penjaga dompet kalian.", "Ganti tema, aku ikut ganti baju lho."]} />
         <div className="min-w-0">
@@ -165,7 +161,7 @@ function ThemeSection() {
   return (
     <section>
       <h2 className="mb-2 px-1 text-xs font-bold uppercase tracking-[0.14em] text-ink-muted">Tema tampilan</h2>
-      <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0 lg:grid-cols-6">
+      <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0 lg:grid-cols-6">
         {THEMES.map((t) => (
           <ThemeCard key={t.id} id={t.id} name={t.name} tagline={t.tagline} active={theme === t.id} onPick={() => setTheme(t.id)} />
         ))}
